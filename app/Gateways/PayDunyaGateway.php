@@ -2,181 +2,117 @@
 
 namespace App\Gateways;
 
+use App\Contracts\PaymentGatewayInterface;
+use App\Exceptions\PspFeeNotFoundException;
+use App\Models\CommissionRate;
+use App\Models\Transaction;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Config;
 
 class PayDunyaGateway implements PaymentGatewayInterface
 {
-    /**
-     * Process a pay-in transaction (receiving funds from customer).
-     *
-     * @param float $amount       Amount to pay
-     * @param string $phone       Customer phone number (E.164 format)
-     * @param string $reference   Internal transaction reference
-     * @param string $channel     Payment channel (wave, orange_money, etc.)
-     * @return array              Result with keys: success (bool), token (string|null), payment_url (string|null), error (string|null)
-     */
-    public function processPayin(float $amount, string $phone, string $reference, string $channel): array
-    {
-        try {
-            $mode    = config('services.paydunya.mode', 'test');
-            $baseUrl = $mode === 'live'
-                ? 'https://app.paydunya.com/api/v1'
-                : 'https://app.paydunya.com/sandbox-api/v1';
+    // ═══════════════════════════════════════════
+    // CONFIGURATION
+    // ═══════════════════════════════════════════
 
-            $response = Http::withHeaders([
-                'PAYDUNYA-MASTER-KEY'  => config('services.paydunya.master_key'),
-                'PAYDUNYA-PRIVATE-KEY' => config('services.paydunya.private_key'),
-                'PAYDUNYA-TOKEN'       => config('services.paydunya.token'),
-                'Content-Type'         => 'application/json',
-            ])->post("{$baseUrl}/checkout-invoice/create", [
+    private function baseUrl(): string
+    {
+        $mode = config('services.paydunya.mode', 'test');
+        return $mode === 'live'
+            ? 'https://app.paydunya.com/api/v1'
+            : 'https://app.paydunya.com/sandbox-api/v1';
+    }
+
+    private function headers(): array
+    {
+        return [
+            'PAYDUNYA-MASTER-KEY'  => config('services.paydunya.master_key'),
+            'PAYDUNYA-PRIVATE-KEY' => config('services.paydunya.private_key'),
+            'PAYDUNYA-TOKEN'       => config('services.paydunya.token'),
+            'Content-Type'         => 'application/json',
+        ];
+    }
+
+    // ═══════════════════════════════════════════
+    // INTERFACE MÉTHODES
+    // ═══════════════════════════════════════════
+
+    /**
+     * Créer une invoice de paiement chez PayDunya.
+     */
+    public function initiateCheckout(Transaction $transaction, array $options): array
+    {
+        $response = Http::withHeaders($this->headers())
+            ->post($this->baseUrl() . '/checkout-invoice/create', [
                 'invoice' => [
-                    'total_amount' => (int) $amount,
-                    'description'  => "Paiement Luwaas",
+                    'total_amount' => (int) $transaction->montant,
+                    'description'  => $options['description'] ?? 'Paiement Luwaas',
                 ],
                 'store' => [
-                    'name'    => 'Luwaas',
-                    'tagline' => 'Luwaas',
+                    'name'    => config('app.name', 'Luwaas'),
+                    'tagline' => $options['store_tagline'] ?? 'Gestion locative',
                 ],
                 'actions' => [
-                    'cancel_url'   => config('app.url') . '/paiement/annule',
-                    'return_url'   => config('app.url') . '/paiement/succes',
-                    'callback_url' => config('app.url') . '/api/webhook/paydunya',
+                    'cancel_url'   => $options['cancel_url']   ?? config('app.url') . '/paiement/annule',
+                    'return_url'   => $options['return_url']   ?? config('app.url') . '/paiement/succes',
+                    'callback_url' => $options['callback_url'] ?? config('app.url') . '/api/webhook/paydunya',
                 ],
-                'custom_data' => [
-                    'transaction_id' => 0, // Will be set later by the caller
-                    'reference'      => $reference,
-                    'type'           => 'payin',
-                ],
+                'custom_data' => $options['custom_data'] ?? [],
             ]);
 
-            if (!$response->successful() || ($response['response_code'] ?? null) !== '00') {
-                Log::error("❌ Erreur PayDunya", $response->json());
-                return [
-                    'success' => false,
-                    'token' => null,
-                    'payment_url' => null,
-                    'error' => 'Erreur PayDunya : ' . ($response['response_text'] ?? 'Inconnue'),
-                ];
-            }
-
-            $token = $response->json('token');
-            $lienPaiement = $response->json('response_text'); // This is the payment URL
-
-            return [
-                'success' => true,
-                'token' => $token,
-                'payment_url' => $lienPaiement,
-                'error' => null,
-            ];
-        } catch (\Exception $e) {
-            Log::error("❌ Erreur PayDunya gateway: " . $e->getMessage());
-            return [
-                'success' => false,
-                'token' => null,
-                'payment_url' => null,
-                'error' => 'Exception lors de l appel à l API PayDunya: ' . $e->getMessage(),
-            ];
+        if (!$response->successful() || ($response['response_code'] ?? null) !== '00') {
+            Log::error('PayDunya initiateCheckout failed', [
+                'transaction_id' => $transaction->id,
+                'response'       => $response->json(),
+            ]);
+            throw new \Exception('Erreur PayDunya : ' . ($response['response_text'] ?? 'Inconnue'));
         }
+
+        $token      = $response->json('token');
+        $paymentUrl = $response->json('response_text');
+
+        $transaction->update(['gateway_token' => $token]);
+
+        Log::info('PayDunya checkout créé', [
+            'transaction_id' => $transaction->id,
+            'token'          => $token,
+        ]);
+
+        return [
+            'token'       => $token,
+            'payment_url' => $paymentUrl,
+            'raw'         => $response->json(),
+        ];
     }
 
     /**
-     * Process a payout transaction (sending funds to customer).
-     * Utilise l'API de déboursement de PayDunya.
-     *
-     * @param float $amount       Amount to pay out
-     * @param string $phone       Customer phone number (E.164 format)
-     * @param string $reference   Internal payout reference
-     * @param string $channel     Payout channel (wave, orange_money, free_money, bank_transfer)
-     * @return array              Result with keys: success (bool), external_reference (string|null), error (string|null)
+     * Envoyer de l'argent directement à un bailleur.
      */
-    public function processPayout(float $amount, string $phone, string $reference, string $channel): array
+    public function directPayout(string $recipient, float $amount): array
     {
-        try {
-            $mode    = config('services.paydunya.mode', 'test');
-            $baseUrl = $mode === 'live'
-                ? 'https://app.paydunya.com/api/v1'
-                : 'https://app.paydunya.com/sandbox-api/v1';
-
-            // Mapper les canaux Luwaas vers les codes PayDunya (à ajuster selon leur docs)
-            $channelMap = [
-                'orange_money' => 'om',
-                'free_money'   => 'fm',
-                'wave'         => 'wave',
-                'bank_transfer'=> 'bank',
-            ];
-            $paydunyaChannel = $channelMap[$channel] ?? $channel;
-
-            $response = Http::withHeaders([
-                'PAYDUNYA-MASTER-KEY'  => config('services.paydunya.master_key'),
-                'PAYDUNYA-PRIVATE-KEY' => config('services.paydunya.private_key'),
-                'PAYDUNYA-TOKEN'       => config('services.paydunya.token'),
-                'Content-Type'         => 'application/json',
-            ])->post("{$baseUrl}/disbursement/create", [
-                'amount' => (int) $amount, // PayDunya attend généralement des entiers (XOF sans décimales)
-                'currency' => 'XOF',
-                'external_id' => $reference,
-                'phone_number' => $phone, // Doit déjà être en E.164 (+221xxxxxxxx)
-                'narration' => 'Paiement loyer Luwaas',
-                'channel' => $paydunyaChannel,
+        $response = Http::withHeaders($this->headers())
+            ->post($this->baseUrl() . '/direct-pay/credit-account', [
+                'account_alias' => $recipient,
+                'amount'        => (int) $amount,
             ]);
 
-            if ($response->successful() && isset($response['response_code']) && $response['response_code'] === '00') {
-                $result = $response->json();
-
-                return [
-                    'success' => true,
-                    'external_reference' => $result['transaction_id'] ?? $result['id'] ?? null,
-                    'error' => null,
-                ];
-            } else {
-                $errorMsg = $response['response_text'] ?? 'Erreur inconnue';
-                Log::error("❌ Erreur PayDunya Payout", [
-                    'response' => $response->json(),
-                    'amount' => $amount,
-                    'phone' => $phone,
-                    'reference' => $reference,
-                    'channel' => $channel,
-                ]);
-
-                return [
-                    'success' => false,
-                    'external_reference' => null,
-                    'error' => 'Erreur PayDunya : ' . $errorMsg,
-                ];
-            }
-        } catch (\Exception $e) {
-            Log::error("❌ Exception PayDunya Payout: " . $e->getMessage(), [
-                'amount' => $amount,
-                'phone' => $phone,
-                'reference' => $reference,
-                'channel' => $channel,
+        if (!$response->successful()) {
+            $errorMessage = $response['response_text'] ?? 'Erreur inconnue';
+            Log::error("PayDunya directPayout failed pour {$recipient}", [
+                'montant'  => $amount,
+                'response' => $response->json(),
             ]);
-
-            return [
-                'success' => false,
-                'external_reference' => null,
-                'error' => 'Exception PayDunya : ' . $e->getMessage(),
-            ];
+            throw new \Exception('Échec reversement bailleur : ' . $errorMessage);
         }
+
+        Log::info("PayDunya PER réussi vers {$recipient}", ['montant' => $amount]);
+
+        return $response->json();
     }
 
     /**
-     * Get the gateway name.
-     *
-     * @return string Gateway identifier
-     */
-    public function getName(): string
-    {
-        return 'paydunya';
-    }
-
-    /**
-     * Verify the authenticity of an incoming PayDunya webhook.
-     *
-     * @param  Request $request  The HTTP webhook request
-     * @return bool              true if the signature is valid
+     * Vérifier l'authenticité d'un webhook PayDunya.
      */
     public function verifyWebhook(Request $request): bool
     {
@@ -189,15 +125,13 @@ class PayDunyaGateway implements PaymentGatewayInterface
 
         $expectedHash = hash('sha512', $masterKey);
 
-        // PayDunya sends the key in the PAYDUNYA-MASTER-KEY header
-        $headerHash = $request->header('PAYDUNYA-MASTER-KEY');
+        $headerHash  = $request->header('PAYDUNYA-MASTER-KEY');
+        $payloadHash = $request->input('data.hash');
 
         if ($headerHash && hash_equals($expectedHash, $headerHash)) {
             return true;
         }
 
-        // Also check in payload as fallback (some webhook formats)
-        $payloadHash = $request->input('data.hash');
         if ($payloadHash && hash_equals($expectedHash, $payloadHash)) {
             return true;
         }
@@ -206,15 +140,7 @@ class PayDunyaGateway implements PaymentGatewayInterface
     }
 
     /**
-     * Normalize the PayDunya webhook payload into a standard format.
-     *
-     * @param  Request $request
-     * @return array [
-     *     'token'           => string,
-     *     'status'          => string,
-     *     'amount'          => float,
-     *     'transaction_ref' => string,
-     * ]
+     * Normaliser le payload webhook PayDunya.
      */
     public function normalizeWebhookPayload(Request $request): array
     {
@@ -227,13 +153,12 @@ class PayDunyaGateway implements PaymentGatewayInterface
             ?? $request->input('status')
             ?? '';
 
-        // Normalize PayDunya statuses to standard Luwaas statuses
         $status = match (strtolower($rawStatus)) {
-            'completed'  => 'completed',
-            'cancelled'  => 'cancelled',
-            'failed'     => 'failed',
-            'pending'    => 'pending',
-            default      => $rawStatus,
+            'completed' => 'completed',
+            'cancelled' => 'cancelled',
+            'failed'    => 'failed',
+            'pending'   => 'pending',
+            default     => $rawStatus,
         };
 
         $amount = (float) (
@@ -253,5 +178,40 @@ class PayDunyaGateway implements PaymentGatewayInterface
             'amount'          => $amount,
             'transaction_ref' => $transactionRef,
         ];
+    }
+
+    /**
+     * Récupérer le taux PSP pour un opérateur.
+     */
+    public function getPspRate(string $operator): float
+    {
+        $rate = CommissionRate::where('operator', $operator)
+            ->whereDate('valid_from', '<=', today())
+            ->where(function ($q) {
+                $q->whereNull('valid_to')
+                  ->orWhereDate('valid_to', '>=', today());
+            })
+            ->orderByDesc('valid_from')
+            ->value('rate_percent');
+
+        if ($rate === null) {
+            throw new PspFeeNotFoundException(
+                "Aucun taux PSP trouvé pour gateway=paydunya, operator={$operator}"
+            );
+        }
+
+        return (float) $rate;
+    }
+
+    // ═══════════════════════════════════════════
+    // MÉTHODES UTILITAIRES (compat ascendante)
+    // ═══════════════════════════════════════════
+
+    /**
+     * Get the gateway name.
+     */
+    public function getName(): string
+    {
+        return 'paydunya';
     }
 }
