@@ -2,193 +2,113 @@
 
 namespace App\Gateways;
 
+use App\Contracts\PaymentGatewayInterface;
+use App\Exceptions\PspFeeNotFoundException;
+use App\Models\CommissionRate;
+use App\Models\Transaction;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Config;
 
 class BictorysGateway implements PaymentGatewayInterface
 {
+    // ═══════════════════════════════════════════
+    // INTERFACE MÉTHODES
+    // ═══════════════════════════════════════════
+
     /**
-     * Process a pay-in transaction (receiving funds from customer).
-     *
-     * @param float $amount       Amount to pay
-     * @param string $phone       Customer phone number (E.164 format)
-     * @param string $reference   Internal transaction reference
-     * @param string $channel     Payment channel (wave, orange_money, etc.)
-     * @return array              Result with keys: success (bool), token (string|null), payment_url (string|null), error (string|null)
+     * Créer une invoice de paiement chez Bictorys.
      */
-    public function processPayin(float $amount, string $phone, string $reference, string $channel): array
+    public function initiateCheckout(Transaction $transaction, array $options): array
     {
-        try {
-            // Récupérer la configuration Bictorys
-            $apiUrl = config('services.bictorys.api_url');
-            $apiKey = config('services.bictorys.api_key');
-            $privateKey = config('services.bictorys.private_key');
+        $apiUrl = config('services.bictorys.api_url');
+        $apiKey = config('services.bictorys.api_key');
+        $privateKey = config('services.bictorys.private_key');
 
-            if (!$apiUrl || !$apiKey || !$privateKey) {
-                return [
-                    'success' => false,
-                    'token' => null,
-                    'payment_url' => null,
-                    'error' => 'Configuration Bictorys manquante',
-                ];
-            }
-
-            // Effectuer l'appel à l'API Bictorys pour le paiement entrant
-            $response = Http::withHeaders([
-                'Authorization' => 'Bearer ' . $apiKey,
-                'Content-Type' => 'application/json',
-            ])->post($apiUrl . '/v1/checkout/create', [ // Assuming this is the payin endpoint
-                'amount' => (int) $amount,
-                'currency' => 'XOF',
-                'external_id' => $reference,
-                'phone_number' => $phone,
-                'narration' => 'Paiement loyer Luwaas',
-                'channel' => $channel,
-            ]);
-
-            if ($response->successful()) {
-                $result = $response->json();
-
-                return [
-                    'success' => true,
-                    'token' => $result['token'] ?? null,
-                    'payment_url' => $result['payment_url'] ?? $result['redirect_url'] ?? null,
-                    'error' => null,
-                ];
-            } else {
-                // Erreur de l'API
-                $errorMessage = 'Erreur API Bictorys: ';
-                if ($response->clientError()) {
-                    $errorMessage .= 'Erreur client - ' . $response->body();
-                } elseif ($response->serverError()) {
-                    $errorMessage .= 'Erreur serveur - ' . $response->body();
-                } else {
-                    $errorMessage .= $response->body();
-                }
-
-                return [
-                    'success' => false,
-                    'token' => null,
-                    'payment_url' => null,
-                    'error' => $errorMessage,
-                ];
-            }
-        } catch (\Exception $e) {
-            return [
-                'success' => false,
-                'token' => null,
-                'payment_url' => null,
-                'error' => 'Exception lors de l appel à l API Bictorys: ' . $e->getMessage(),
-            ];
+        if (!$apiUrl || !$apiKey || !$privateKey) {
+            throw new \Exception('Configuration Bictorys manquante');
         }
-    }
 
-    /**
-     * Process a payout transaction (sending funds to customer).
-     *
-     * @param float $amount       Amount to pay out
-     * @param string $phone       Customer phone number (E.164 format)
-     * @param string $reference   Internal payout reference
-     * @param string $channel     Payout channel (wave, orange_money, free_money, bank_transfer)
-     * @return array              Result with keys: success (bool), external_reference (string|null), error (string|null)
-     */
-    public function processPayout(float $amount, string $phone, string $reference, string $channel): array
-    {
-        try {
-            // Format du numéro de téléphone (devrait déjà être en format E.164)
-            $phoneNumber = $phone;
+        $response = Http::withHeaders([
+            'Authorization' => 'Bearer ' . $apiKey,
+            'Content-Type' => 'application/json',
+        ])->post($apiUrl . '/v1/checkout/create', [
+            'amount'       => (int) $transaction->montant,
+            'currency'     => 'XOF',
+            'external_id'  => $transaction->reference,
+            'phone_number' => $this->getPhoneNumberFromTransaction($transaction),
+            'narration'    => $options['description'] ?? 'Paiement Luwaas',
+            'channel'      => $options['channel'] ?? 'wave',
+        ]);
 
-            // S'assurer que le numéro commence par le code pays du Sénégal (+221)
-            if (!preg_match('/^\+221/', $phoneNumber)) {
-                // Si le numéro commence par 0, remplacer par +221
-                if (preg_match('/^0/', $phoneNumber)) {
-                    $phoneNumber = '+221' . substr($phoneNumber, 1);
-                }
-                // Si le numéro commence par 221 mais sans +, ajouter le +
-                elseif (preg_match('/^221/', $phoneNumber)) {
-                    $phoneNumber = '+' . $phoneNumber;
-                }
-                // Sinon, ajouter +221 au début
-                else {
-                    $phoneNumber = '+221' . $phoneNumber;
-                }
-            }
-
-            // Effectuer l'appel à l'API Bictorys pour le déboursement
-            $apiUrl = config('services.bictorys.api_url');
-            $apiKey = config('services.bictorys.api_key');
-            $privateKey = config('services.bictorys.private_key');
-
-            if (!$apiUrl || !$apiKey || !$privateKey) {
-                return [
-                    'success' => false,
-                    'external_reference' => null,
-                    'error' => 'Configuration Bictorys manquante',
-                ];
-            }
-
-            $response = Http::withHeaders([
-                'Authorization' => 'Bearer ' . $apiKey,
-                'Content-Type' => 'application/json',
-            ])->post($apiUrl . '/v1/disbursement', [
-                'amount' => (float) $amount,
-                'currency' => 'XOF',
-                'external_id' => $reference,
-                'phone_number' => $phoneNumber,
-                'narration' => 'Paiement loyer Luwaas',
-                'reference' => $reference,
+        if (!$response->successful()) {
+            Log::error('Bictorys initiateCheckout failed', [
+                'transaction_id' => $transaction->id,
+                'response'       => $response->json(),
             ]);
-
-            if ($response->successful()) {
-                $result = $response->json();
-
-                return [
-                    'success' => true,
-                    'external_reference' => $result['transaction_id'] ?? $result['id'] ?? null,
-                    'error' => null,
-                ];
-            } else {
-                // Erreur de l'API
-                $errorMessage = 'Erreur API Bictorys: ';
-                if ($response->clientError()) {
-                    $errorMessage .= 'Erreur client - ' . $response->body();
-                } elseif ($response->serverError()) {
-                    $errorMessage .= 'Erreur serveur - ' . $response->body();
-                } else {
-                    $errorMessage .= $response->body();
-                }
-
-                return [
-                    'success' => false,
-                    'external_reference' => null,
-                    'error' => $errorMessage,
-                ];
-            }
-        } catch (\Exception $e) {
-            return [
-                'success' => false,
-                'external_reference' => null,
-                'error' => 'Exception lors de l appel à l API Bictorys: ' . $e->getMessage(),
-            ];
+            throw new \Exception('Erreur Bictorys : ' . ($response['response_text'] ?? 'Inconnue'));
         }
+
+        $result = $response->json();
+        $token = $result['token'] ?? null;
+        $paymentUrl = $result['payment_url'] ?? $result['redirect_url'] ?? null;
+
+        $transaction->update(['gateway_token' => $token]);
+
+        Log::info('Bictorys checkout créé', [
+            'transaction_id' => $transaction->id,
+            'token'          => $token,
+        ]);
+
+        return [
+            'token'       => $token,
+            'payment_url' => $paymentUrl,
+            'raw'         => $result,
+        ];
     }
 
     /**
-     * Get the gateway name.
-     *
-     * @return string Gateway identifier
+     * Envoyer de l'argent directement au compte mobile d'un bailleur.
      */
-    public function getName(): string
+    public function directPayout(string $recipient, float $amount): array
     {
-        return 'bictorys';
+        $apiUrl = config('services.bictorys.api_url');
+        $apiKey = config('services.bictorys.api_key');
+        $privateKey = config('services.bictorys.private_key');
+
+        if (!$apiUrl || !$apiKey || !$privateKey) {
+            throw new \Exception('Configuration Bictorys manquante');
+        }
+
+        $phoneNumber = $this->normalizePhoneNumber($recipient);
+
+        $response = Http::withHeaders([
+            'Authorization' => 'Bearer ' . $apiKey,
+            'Content-Type' => 'application/json',
+        ])->post($apiUrl . '/v1/disbursement', [
+            'amount'       => (float) $amount,
+            'currency'     => 'XOF',
+            'phone_number' => $phoneNumber,
+            'narration'    => 'Paiement loyer Luwaas',
+            'reference'    => uniqid(),
+        ]);
+
+        if (!$response->successful()) {
+            $errorMessage = $response['response_text'] ?? 'Erreur inconnue';
+            Log::error("Bictorys directPayout failed pour {$recipient}", [
+                'montant'  => $amount,
+                'response' => $response->json(),
+            ]);
+            throw new \Exception('Échec reversement bailleur : ' . $errorMessage);
+        }
+
+        Log::info("Bictorys PER réussi vers {$recipient}", ['montant' => $amount]);
+
+        return $response->json();
     }
 
     /**
-     * Verify the authenticity of an incoming Bictorys webhook.
-     *
-     * @param  Request $request  The HTTP webhook request
-     * @return bool              true if the signature is valid
+     * Vérifier l'authenticité d'un webhook Bictorys.
      */
     public function verifyWebhook(Request $request): bool
     {
@@ -199,37 +119,25 @@ class BictorysGateway implements PaymentGatewayInterface
             return false;
         }
 
-        // Get the raw payload
         $payload = $request->getContent();
         if (!$payload) {
             Log::warning('Empty payload received for Bictorys webhook');
             return false;
         }
 
-        // Get the signature from headers
         $signature = $request->header('BICTORYS-SIGNATURE');
         if (!$signature) {
             Log::warning('BICTORYS-SIGNATURE header missing in webhook request');
             return false;
         }
 
-        // Compute HMAC-SHA256 of the payload using the webhook secret
         $expectedSignature = hash_hmac('sha256', $payload, $webhookSecret);
 
-        // Compare signatures using hash_equals to prevent timing attacks
         return hash_equals($expectedSignature, $signature);
     }
 
     /**
-     * Normalize the Bictorys webhook payload into a standard format.
-     *
-     * @param  Request $request
-     * @return array [
-     *     'token'           => string,
-     *     'status'          => string,
-     *     'amount'          => float,
-     *     'transaction_ref' => string,
-     * ]
+     * Normaliser le payload webhook Bictorys.
      */
     public function normalizeWebhookPayload(Request $request): array
     {
@@ -242,8 +150,6 @@ class BictorysGateway implements PaymentGatewayInterface
             ?? $request->input('status')
             ?? '';
 
-        // Normalize Bictorys statuses to standard Luwaas statuses
-        // This mapping would need to be adjusted based on actual Bictorys status values
         $status = match (strtolower($rawStatus)) {
             'completed', 'success', 'settled' => 'completed',
             'cancelled', 'canceled'           => 'cancelled',
@@ -271,5 +177,78 @@ class BictorysGateway implements PaymentGatewayInterface
             'amount'          => $amount,
             'transaction_ref' => $transactionRef,
         ];
+    }
+
+    /**
+     * Récupérer le taux PSP pour un opérateur.
+     */
+    public function getPspRate(string $operator): float
+    {
+        $rate = CommissionRate::where('operator', $operator)
+            ->whereDate('valid_from', '<=', today())
+            ->where(function ($q) {
+                $q->whereNull('valid_to')
+                  ->orWhereDate('valid_to', '>=', today());
+            })
+            ->orderByDesc('valid_from')
+            ->value('rate_percent');
+
+        if ($rate === null) {
+            throw new PspFeeNotFoundException(
+                "Aucun taux PSP trouvé pour gateway=bictorys, operator={$operator}"
+            );
+        }
+
+        return (float) $rate;
+    }
+
+    // ═══════════════════════════════════════════
+    // MÉTHODES UTILITAIRES
+    // ═══════════════════════════════════════════
+
+    /**
+     * Get the gateway name.
+     */
+    public function getName(): string
+    {
+        return 'bictorys';
+    }
+
+    /**
+     * Récupère le numéro de téléphone depuis la transaction.
+     */
+    private function getPhoneNumberFromTransaction(Transaction $transaction): string
+    {
+        if (isset($transaction->paiement) && $transaction->paiement
+            && isset($transaction->paiement->bail) && $transaction->paiement->bail
+            && isset($transaction->paiement->bail->logement) && $transaction->paiement->bail->logement
+            && isset($transaction->paiement->bail->logement->propriete) && $transaction->paiement->bail->logement->propriete
+            && isset($transaction->paiement->bail->logement->propriete->proprietaire) && $transaction->paiement->bail->logement->propriete->proprietaire
+            && !empty($transaction->paiement->bail->logement->propriete->proprietaire->telephone)
+        ) {
+            return $transaction->paiement->bail->logement->propriete->proprietaire->telephone;
+        }
+
+        return '';
+    }
+
+    /**
+     * Normalise un numéro sénégalais au format E.164 (+221XXXXXXXXX).
+     */
+    private function normalizePhoneNumber(string $phoneNumber): string
+    {
+        if (preg_match('/^\+221/', $phoneNumber)) {
+            return $phoneNumber;
+        }
+
+        if (preg_match('/^0/', $phoneNumber)) {
+            return '+221' . substr($phoneNumber, 1);
+        }
+
+        if (preg_match('/^221/', $phoneNumber)) {
+            return '+' . $phoneNumber;
+        }
+
+        return '+221' . $phoneNumber;
     }
 }
