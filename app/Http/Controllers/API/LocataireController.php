@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 class LocataireController extends Controller
 {
@@ -20,12 +21,12 @@ class LocataireController extends Controller
         $proprietaire = $request->user()->proprietaire;
 
         $locataires = Locataire::whereHas('baux', function ($query) use ($proprietaire) {
-                            $query->whereHas('logement', function ($q) use ($proprietaire) {
-                                $q->where('proprietaire_id', $proprietaire->id);
-                            });
-                        })
-                        ->with(['user', 'baux.logement'])
-                        ->get();
+            $query->whereHas('logement', function ($q) use ($proprietaire) {
+                $q->where('proprietaire_id', $proprietaire->id);
+            });
+        })
+            ->with(['user', 'baux.logement'])
+            ->get();
 
         return response()->json([
             'message'    => 'Liste des locataires',
@@ -85,16 +86,18 @@ class LocataireController extends Controller
                 'message'   => 'Locataire créé avec succès.',
                 'locataire' => $locataire->load('user'),
             ], 201);
-
         } catch (\Exception $e) {
             DB::rollBack();
 
+            Log::error("Erreur lors de la création du locataire : {$e->getMessage()}", [
+                'input' => $request->only('prenom', 'nom', 'email', 'telephone'),
+            ]);
+
             return response()->json([
-                'message' => 'Erreur lors de la création : ' . $e->getMessage(),
+                'message' => 'Erreur lors de la création du locataire. Veuillez réessayer.',
             ], 500);
         }
     }
-
     // ─────────────────────────────────────────
     // 3. VOIR UN LOCATAIRE
     // ─────────────────────────────────────────
@@ -104,12 +107,12 @@ class LocataireController extends Controller
         $proprietaire = $request->user()->proprietaire;
 
         $locataire = Locataire::whereHas('baux', function ($query) use ($proprietaire) {
-                            $query->whereHas('logement', function ($q) use ($proprietaire) {
-                                $q->where('proprietaire_id', $proprietaire->id);
-                            });
-                        })
-                        ->with(['user', 'baux.logement'])
-                        ->findOrFail($id);
+            $query->whereHas('logement', function ($q) use ($proprietaire) {
+                $q->where('proprietaire_id', $proprietaire->id);
+            });
+        })
+            ->with(['user', 'baux.logement'])
+            ->findOrFail($id);
 
         return response()->json([
             'message'   => 'Détails du locataire',
@@ -126,12 +129,12 @@ class LocataireController extends Controller
         $proprietaire = $request->user()->proprietaire;
 
         $locataire = Locataire::whereHas('baux', function ($query) use ($proprietaire) {
-                            $query->whereHas('logement', function ($q) use ($proprietaire) {
-                                $q->where('proprietaire_id', $proprietaire->id);
-                            });
-                        })
-                        ->with('user')
-                        ->findOrFail($id);
+            $query->whereHas('logement', function ($q) use ($proprietaire) {
+                $q->where('proprietaire_id', $proprietaire->id);
+            });
+        })
+            ->with('user')
+            ->findOrFail($id);
 
         $request->validate([
             'prenom'    => 'sometimes|string|max:255',
@@ -157,16 +160,16 @@ class LocataireController extends Controller
         $proprietaire = $request->user()->proprietaire;
 
         $locataire = Locataire::whereHas('baux', function ($query) use ($proprietaire) {
-                            $query->whereHas('logement', function ($q) use ($proprietaire) {
-                                $q->where('proprietaire_id', $proprietaire->id);
-                            });
-                        })
-                        ->findOrFail($id);
+            $query->whereHas('logement', function ($q) use ($proprietaire) {
+                $q->where('proprietaire_id', $proprietaire->id);
+            });
+        })
+            ->findOrFail($id);
 
         // Vérifier si le locataire a un bail actif
         $bailActif = $locataire->baux()
-                               ->where('statut', 'actif')
-                               ->exists();
+            ->where('statut', 'actif')
+            ->exists();
 
         if ($bailActif) {
             return response()->json([
