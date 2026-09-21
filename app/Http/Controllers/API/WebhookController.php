@@ -34,10 +34,10 @@ class WebhookController extends Controller
 
         // Créer une instance du service webhook spécifique au gateway
         $webhookService = new WebhookService(
-            app(AppServicesBailService::class),
-            app(AppServicesLandlordEarningsService::class),
-            app(AppServicesPayoutProcessorService::class),
-            app(AppServicesGatewayResolver::class),
+            app(\App\Services\BailService::class),
+            app(\App\Services\LandlordEarningsService::class),
+            app(\App\Services\PayoutProcessorService::class),
+            app(\App\Services\GatewayResolver::class),
             $gatewayKey
         );
         $result = $webhookService->handle($request);
