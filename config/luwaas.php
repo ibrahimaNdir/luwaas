@@ -26,6 +26,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Moyens de paiement
+    |--------------------------------------------------------------------------
+    | Liste des opérateurs mobile money supportés par l'application.
+    | Utilisé pour la validation des champs 'operateur' dans les requêtes.
+    */
+    'payment_methods' => [
+        'mobile_money' => ['wave', 'orange_money', 'free_money'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Payment timeout settings
     |--------------------------------------------------------------------------
     | Configurable expiration times for payment transactions
