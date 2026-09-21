@@ -308,14 +308,14 @@ class LogementService
         ))';
 
         return Logement::join('proprietes', 'logements.propriete_id', '=', 'proprietes.id')
-            ->selectRaw("logements.*, {$formula} AS distance", [$lat, $lng, $lat])
+            ->selectRaw("logements.*, {$formula} AS distance", [$lat, $lng, $lat, $lat])
             ->where('logements.statut_publication', 'publie')
             ->where('logements.statut_occupe', 'disponible')
             ->whereNotNull('proprietes.latitude')
             ->whereNotNull('proprietes.longitude')
             ->whereRaw("{$formula} <= ?", [$lat, $lng, $lat, $radius])
             ->orderByDesc('logements.is_highlighted')
-            ->orderByRaw($formula, [$lat, $lng, $lat])
+            ->orderByRaw($formula, [$lat, $lng, $lat, $lat])
             ->with(['propriete', 'photos'])
             ->get();
     }
