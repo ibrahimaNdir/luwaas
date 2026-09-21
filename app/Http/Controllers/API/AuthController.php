@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 
 class AuthController extends Controller
 {
@@ -40,10 +41,18 @@ class AuthController extends Controller
         try {
             $data = $this->authService->login($request->only('login', 'password'));
         } catch (\Exception $e) {
+            Log::error("Échec de connexion : {$e->getMessage()}", [
+                'input' => $request->only('login')
+            ]);
+
             return response()->json([
-                'message' => 'Erreur de connexion : ' . $e->getMessage()
-            ], 401);
+                'success' => false,
+                'message' => 'Identifiants invalides. Veuillez réessayer.'
+            ], 500);
         }
+
+
+
 
         return response()->json([
             'message' => 'Connexion réussie',
