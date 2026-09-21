@@ -61,6 +61,8 @@ class ExpireSubscriptions extends Command
     // ─────────────────────
     private function expirePaidSubscriptions(): void
     {
+        $expiredCount = 0;
+
         // 1. Basculer de active à grace_period
         $toGracePeriod = Proprietaire::where('subscription_status', 'active')
             ->whereNotNull('subscription_ends_at')
@@ -69,6 +71,7 @@ class ExpireSubscriptions extends Command
 
         foreach ($toGracePeriod as $proprietaire) {
             $proprietaire->update(['subscription_status' => 'grace_period']);
+            $expiredCount++;
 
             // Marquer la première notification d’expiration si pas déjà faite
             if (is_null($proprietaire->expiration_notified_at)) {
@@ -89,7 +92,7 @@ class ExpireSubscriptions extends Command
             }
         }
 
-        $this->info("Abonnements basculés en grâce : {$toGracePeriod->count()}, rétrogradés en Starter : {$expired->count()}");
+        $this->info("Abonnements basculés en grâce : {$toGracePeriod->count()}, subscriptions expirées : {$expiredCount}");
     }
 
     // ─────────────────────
@@ -159,8 +162,10 @@ class ExpireSubscriptions extends Command
             }
 
             // ----------------- NOTIFICATION DE CHOIX (après 3 jours de grâce) -----------------
-            if (!$owner->choice_notified_at &&
-                $owner->expiration_notified_at->diffInHours(now()) >= 72) { // 3 jours
+            if (
+                !$owner->choice_notified_at &&
+                $owner->expiration_notified_at->diffInHours(now()) >= 72
+            ) { // 3 jours
 
                 $owner->choice_notified_at = now();
                 $owner->save();
@@ -173,7 +178,7 @@ class ExpireSubscriptions extends Command
                         return [
                             'id'   => $l->id,
                             'numero' => $l->numero,
-                            'adresse'=> $l->adresse,
+                            'adresse' => $l->adresse,
                         ];
                     })->toArray()
                 ));
@@ -182,9 +187,11 @@ class ExpireSubscriptions extends Command
             }
 
             // ----------------- FALLBACK AUTOMATIQUE (après 5 jours total) -----------------
-            if ($owner->expiration_notified_at && $owner->choice_notified_at &&
+            if (
+                $owner->expiration_notified_at && $owner->choice_notified_at &&
                 is_null($owner->choice_made_at) &&
-                $owner->expiration_notified_at->diffInHours(now()) >= 120) { // 5 jours
+                $owner->expiration_notified_at->diffInHours(now()) >= 120
+            ) { // 5 jours
 
                 // On garde les 5 logements vacants les plus récemment mis à jour
                 $vacant = $owner->vacantPublishedLogements()
@@ -192,7 +199,7 @@ class ExpireSubscriptions extends Command
                     ->get();
 
                 $toKeep   = $vacant->take(5)->pluck('id');
-                $toArchive= $vacant->skip(5);
+                $toArchive = $vacant->skip(5);
 
                 // Archiver le reste
                 $toArchive->each->update([
@@ -202,7 +209,7 @@ class ExpireSubscriptions extends Command
                 ]);
 
                 Log::info("Fallback d’archivage appliqué pour le propriétaire {$owner->id} : "
-                    . "gardés ". $toKeep->count() . ", archivés ". $toArchive->count());
+                    . "gardés " . $toKeep->count() . ", archivés " . $toArchive->count());
 
                 // Réinitialisation des flags afin de ne pas re‑traiter ce propriétaire
                 $owner->choice_made_at   = now();
