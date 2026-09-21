@@ -116,7 +116,7 @@ class AdminTransactionController extends Controller
                                         ->where('date_transaction', '>=', $now->copy()->subMonths(6))
                                         ->selectRaw('YEAR(date_transaction) as annee, MONTH(date_transaction) as mois, SUM(montant) as total')
                                         ->groupBy('annee', 'mois')
-                                        ->orderBy('annee', 'mois')
+                                        ->orderBy('annee', 'asc')->orderBy('mois', 'asc')
                                         ->get(),
         ];
 
