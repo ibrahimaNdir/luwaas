@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\SystemSetting;
+use App\Exceptions\PspFeeNotFoundException;
+use App\Models\CommissionRate;
+use App\Models\PlatformSetting;
 use Illuminate\Support\Facades\Cache;
 
 class SystemConfigService
@@ -13,7 +15,8 @@ class SystemConfigService
     public function get(string $key, $default = null)
     {
         return Cache::remember("config_{$key}", 3600, function () use ($key, $default) {
-            $setting = SystemSetting::where('key', $key)->first();
+            $setting = PlatformSetting::where('key', $key)->first();
+
             return $setting ? $setting->value : $default;
         });
     }
@@ -23,7 +26,7 @@ class SystemConfigService
      */
     public function set(string $key, $value): void
     {
-        SystemSetting::updateOrCreate(['key' => $key], ['value' => $value]);
+        PlatformSetting::updateOrCreate(['key' => $key], ['value' => $value]);
         Cache::forget("config_{$key}");
     }
 
@@ -42,25 +45,21 @@ class SystemConfigService
     /**
      * Récupère le taux de commission pour un opérateur donné
      */
-    /**
-     * Récupère le taux de commission pour un opérateur donné
-     */
     public function getRateForOperator(string $operator): float
     {
-        $rate = \App\Models\CommissionRate::where('operator', $operator)
+        $rate = CommissionRate::where('operator', $operator)
             ->where('valid_from', '<=', now())
-            ->where(function($query) {
+            ->where(function ($query) {
                 $query->whereNull('valid_to')->orWhere('valid_to', '>=', now());
             })
             ->first();
 
         if ($rate === null) {
-            throw new \App\Exceptions\PspFeeNotFoundException(
-                "Aucun taux PSP trouvé pour gateway=unknown, operator={$operator}, operation_type=unknown"
+            throw new PspFeeNotFoundException(
+                "Aucun taux PSP trouvé pour operator={$operator}"
             );
         }
 
-        return (float)$rate->rate_percent;
+        return (float) $rate->rate_percent;
     }
-
-    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\ScoreLocataireService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -14,7 +15,7 @@ class DemandeProprietaireResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $profil = app(\App\Services\ScoreLocataireService::class)->getProfilFiabilite($this->locataire);
+        $profil = app(ScoreLocataireService::class)->getProfilFiabilite($this->locataire);
 
         return [
             // ✅ CHAMPS ESSENTIELS (décommentés et ajoutés)
@@ -25,8 +26,6 @@ class DemandeProprietaireResource extends JsonResource
             'status' => $this->status,
             'date_demande' => $this->date_demande,
 
-           
-            
             // ✅ RELATIONS
             'logement' => [
                 'id' => $this->logement->id,
@@ -44,10 +43,10 @@ class DemandeProprietaireResource extends JsonResource
                         'url' => $photo->url_complete,
                         'est_principale' => (bool) $photo->principale,
                     ];
-                }), 
+                }),
                 'statut' => $this->statut,
             ],
-            
+
             'locataire' => [
                 'id' => $this->locataire->user->id,
                 'nom' => $this->locataire->user->nom,
@@ -59,7 +58,7 @@ class DemandeProprietaireResource extends JsonResource
                 'score_label' => $this->locataire->scoreLabel(),
                 'total_paiements_en_ligne' => $this->locataire->total_paiements_en_ligne,
                 'total_paiements_en_retard' => $this->locataire->total_paiements_en_retard,
-                
+
                 // Meca #1 : Protection contre la manipulation et Cold start
                 'a_historique' => $profil['a_historique'] ?? false,
                 'ratio_certification' => $profil['ratio_certification'] ?? 0,

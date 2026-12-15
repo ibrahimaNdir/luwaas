@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Logement;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class LogementStatusRequest extends FormRequest
@@ -13,7 +15,7 @@ class LogementStatusRequest extends FormRequest
     {
         $proprieteId = $this->route('proprieteId');
         $logementId = $this->route('id');
-        $logement = \App\Models\Logement::whereHas('propriete', fn($q) => $q->where('proprietaire_id', $this->user()->proprietaire->id))
+        $logement = Logement::whereHas('propriete', fn ($q) => $q->where('proprietaire_id', $this->user()->proprietaire->id))
             ->where('propriete_id', $proprieteId)
             ->where('id', $logementId)
             ->first();
@@ -24,7 +26,7 @@ class LogementStatusRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {

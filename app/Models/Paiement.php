@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -70,9 +69,10 @@ class Paiement extends Model
      */
     public function getVerificationUrlAttribute(): ?string
     {
-        if (!$this->verification_token) {
+        if (! $this->verification_token) {
             return null;
         }
-        return url('/verifier/paiement/' . $this->verification_token);
+
+        return url('/verifier/paiement/'.$this->verification_token);
     }
 }

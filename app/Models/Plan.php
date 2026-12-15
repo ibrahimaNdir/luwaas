@@ -1,7 +1,6 @@
 <?php
 
 namespace App\Models;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,12 +21,12 @@ class Plan extends Model
     ];
 
     protected $casts = [
-        'features'            => 'array',
-        'is_active'              => 'boolean',
-        'price_base_xof'         => 'decimal:2',
+        'features' => 'array',
+        'is_active' => 'boolean',
+        'price_base_xof' => 'decimal:2',
         'price_per_property_xof' => 'decimal:2',
-        'price_xof'              => 'decimal:2',
-        'publications_max'       => 'integer',
+        'price_xof' => 'decimal:2',
+        'publications_max' => 'integer',
     ];
 
     // ─── Relations ───────────────────────────────────────────
@@ -61,9 +60,7 @@ class Plan extends Model
         return $this->price_xof == 0;
     }
 
-
-
-     public function hasUnlimitedPublications(): bool
+    public function hasUnlimitedPublications(): bool
     {
         return is_null($this->publications_max);
     }

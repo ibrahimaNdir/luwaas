@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Exports\FinancialReportExport;
 use App\Http\Controllers\Controller;
 use App\Models\Paiement;
-use Illuminate\Http\Request;
 use Carbon\Carbon;
-use App\Exports\FinancialReportExport;
+use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ProprietaireReportController extends Controller
@@ -20,9 +20,9 @@ class ProprietaireReportController extends Controller
         $paiements = Paiement::whereHas('bail', function ($q) use ($proprietaireId) {
             $q->where('proprietaire_id', $proprietaireId);
         })
-        ->whereMonth('date_echeance', $mois)
-        ->whereYear('date_echeance', $annee)
-        ->get();
+            ->whereMonth('date_echeance', $mois)
+            ->whereYear('date_echeance', $annee)
+            ->get();
 
         $totalAttendu = $paiements->sum('montant_total');
         $totalPercu = $paiements->where('statut', 'payé')->sum('montant_paye');
@@ -36,15 +36,15 @@ class ProprietaireReportController extends Controller
                 'total_percu' => $totalPercu,
                 'total_en_retard' => $totalEnRetard,
             ],
-            'paiements' => $paiements
+            'paiements' => $paiements,
         ]);
     }
 
     public function exportFinances(Request $request)
     {
         $proprietaire = $request->user()->proprietaire;
-        
-        if (!$proprietaire || !$proprietaire->canUseFeature('Export Excel')) {
+
+        if (! $proprietaire || ! $proprietaire->canUseFeature('Export Excel')) {
             return response()->json(['message' => 'Cette fonctionnalité nécessite le plan Pro.'], 403);
         }
 
@@ -53,7 +53,7 @@ class ProprietaireReportController extends Controller
         $annee = $request->query('annee', Carbon::now()->year);
 
         return Excel::download(
-            new FinancialReportExport($proprietaireId, $mois, $annee), 
+            new FinancialReportExport($proprietaireId, $mois, $annee),
             "rapport_financier_{$mois}_{$annee}.xlsx"
         );
     }
@@ -61,7 +61,8 @@ class ProprietaireReportController extends Controller
     private function proprietaireId(Request $request): int
     {
         $id = $request->user()->proprietaire->id ?? null;
-        abort_if(!$id, 403, 'Non autorisé.');
+        abort_if(! $id, 403, 'Non autorisé.');
+
         return $id;
     }
 }

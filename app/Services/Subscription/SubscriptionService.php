@@ -6,11 +6,10 @@ use App\Contracts\PaymentGatewayInterface;
 use App\Models\Plan;
 use App\Models\Proprietaire;
 use App\Models\Subscription;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class SubscriptionService
 {
@@ -23,19 +22,32 @@ class SubscriptionService
     {
         // Chargement de la vue (on passe l'objet subscription pour les infos)
         $pdf = Pdf::loadView('pdf.facture_abonnement', ['subscription' => $subscription]);
-        
-        $path = 'factures/abonnements/facture_' . $subscription->id . '.pdf';
-        
+
+        $path = 'factures/abonnements/facture_'.$subscription->id.'.pdf';
+
         Storage::disk('public')->put($path, $pdf->output());
-        
+
         // On stocke le chemin dans le modèle si tu as une colonne pour cela
         // $subscription->update(['facture_path' => $path]);
-        
+
         return $path;
     }
+
     public function __construct(
         protected PaymentGatewayInterface $gateway
     ) {}
+
+    /**
+     * Apply a 20% discount for yearly billing cycles.
+     *
+     * @param  int  $priceBase  Base price from the plan
+     * @param  string  $billingCycle  'monthly' or 'yearly'
+     * @return float Discarded price
+     */
+    private function applyAnnualDiscount(int $priceBase, string $billingCycle): float
+    {
+        return ($billingCycle === 'yearly') ? $priceBase * 0.8 : $priceBase;
+    }
 
     // ─────────────────────────────────────────
     // 1. INITIER UN PAIEMENT D'ABONNEMENT
@@ -50,45 +62,48 @@ class SubscriptionService
     ): array {
         $plan = Plan::findOrFail($planId);
 
+        // Apply 20% discount for yearly Pro plan
+        $price = $this->applyAnnualDiscount($plan->price_xof, $plan->billing_cycle);
+
         $subscription = Subscription::create([
             'proprietaire_id' => $proprietaire->id,
-            'plan_id'         => $plan->id,
-            'status'          => 'pending',
-            'amount'          => $plan->price_xof,
+            'plan_id' => $plan->id,
+            'status' => 'pending',
+            'amount' => $price,
             'payment_gateway' => config('luwaas.active_gateway', 'paydunya'),
-            'payment_method'  => $operateur,
-            'starts_at'       => null,
-            'ends_at'         => null,
+            'payment_method' => $operateur,
+            'starts_at' => null,
+            'ends_at' => null,
         ]);
 
         Log::info('💳 Subscription créée', [
-            'id'        => $subscription->id,
-            'plan'      => $plan->name,
+            'id' => $subscription->id,
+            'plan' => $plan->name,
             'operateur' => $operateur,
         ]);
 
         // ── Créer la transaction locale
         $transaction = Transaction::create([
-            'type'             => 'subscription_payment',
-            'subscription_id'  => $subscription->id,
-            'mode_paiement'    => $operateur,
-            'montant'          => $subscription->amount,
-            'statut'           => 'en_attente',
-            'reference'        => 'SUB-' . $subscription->id . '-' . strtoupper(substr(uniqid(), -6)),
+            'type' => 'subscription_payment',
+            'subscription_id' => $subscription->id,
+            'mode_paiement' => $operateur,
+            'montant' => $subscription->amount,
+            'statut' => 'en_attente',
+            'reference' => 'SUB-'.$subscription->id.'-'.strtoupper(substr(uniqid(), -6)),
             'telephone_payeur' => $telephone,
-            'ip_address'       => $ip,
+            'ip_address' => $ip,
             'date_transaction' => now(),
-            'expire_at'        => now()->addMinutes(30),
+            'expire_at' => now()->addMinutes(30),
         ]);
 
         // ── Appel au gateway (plus aucun code PayDunya ici)
         $paymentData = $this->gateway->initiateCheckout($transaction, [
-            'description'   => "Luwaas – Abonnement {$plan->name} ({$plan->billing_cycle})",
+            'description' => "Luwaas – Abonnement {$plan->name} ({$plan->billing_cycle})",
             'store_tagline' => 'Gestion locative SaaS',
-            'cancel_url'    => config('app.url') . '/abonnement/annule',
-            'return_url'    => config('app.url') . '/abonnement/succes',
-            'callback_url'  => config('app.url') . '/api/webhook/payment',
-            'custom_data'   => [
+            'cancel_url' => config('app.url').'/abonnement/annule',
+            'return_url' => config('app.url').'/abonnement/succes',
+            'callback_url' => config('app.url').'/api/webhook/payment',
+            'custom_data' => [
                 'subscription_id' => $subscription->id,
                 'proprietaire_id' => $subscription->proprietaire_id,
             ],
@@ -98,8 +113,8 @@ class SubscriptionService
 
         return [
             'subscription_id' => $subscription->id,
-            'payment_url'     => $paymentData['payment_url'],
-            'token'           => $paymentData['token'],
+            'payment_url' => $paymentData['payment_url'],
+            'token' => $paymentData['token'],
         ];
     }
 
@@ -114,17 +129,19 @@ class SubscriptionService
             ->latest()
             ->first();
 
-        if (!$subscription) return false;
+        if (! $subscription) {
+            return false;
+        }
 
         DB::transaction(function () use ($subscription, $proprietaire) {
             $subscription->update([
-                'status'       => 'cancelled',
+                'status' => 'cancelled',
                 'cancelled_at' => now(),
             ]);
 
             $proprietaire->update([
                 'subscription_status' => 'cancelled',
-                'cancelled_at'        => now(),
+                'cancelled_at' => now(),
             ]);
         });
 

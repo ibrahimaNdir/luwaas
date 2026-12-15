@@ -181,7 +181,7 @@ class TicketTest extends TestCase
             'statut'  => 'ouvert',
         ]);
 
-        $response = $this->withToken($adminToken)->postJson("/api/admin/tickets/{$ticket->id}/repondre", [
+        $response = $this->withToken($adminToken)->patchJson("/api/admin/tickets/{$ticket->id}/repondre", [
             'reponse_admin' => 'Voici la réponse à votre question.',
         ]);
 

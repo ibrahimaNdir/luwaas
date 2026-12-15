@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\User>
+ * @extends Factory<User>
  */
 class UserFactory extends Factory
 {
@@ -22,15 +22,15 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'prenom'            => fake()->firstName(),
-            'nom'               => fake()->lastName(),
-            'email'             => fake()->unique()->safeEmail(),
-            'telephone'         => '77' . fake()->numberBetween(1000000, 9999999),
-            'password'          => Hash::make('password'),
-            'is_active'         => true,
-            'user_type'         => fake()->randomElement(['proprietaire', 'locataire']),
+            'prenom' => fake()->firstName(),
+            'nom' => fake()->lastName(),
+            'email' => fake()->unique()->safeEmail(),
+            'telephone' => '77'.fake()->numberBetween(1000000, 9999999),
+            'password' => Hash::make('password'),
+            'is_active' => true,
+            'user_type' => fake()->randomElement(['proprietaire', 'locataire']),
             'phone_verified_at' => now(),
-            'remember_token'    => Str::random(10),
+            'remember_token' => Str::random(10),
         ];
     }
 

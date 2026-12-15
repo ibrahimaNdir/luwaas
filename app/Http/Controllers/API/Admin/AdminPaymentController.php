@@ -11,8 +11,8 @@ class AdminPaymentController extends Controller
     public function index(Request $request)
     {
         $paiements = Paiement::with(['bail.logement', 'locataire.user'])
-            ->when($request->statut, fn($q, $statut) => $q->where('statut', $statut))
-            ->when($request->type, fn($q, $type) => $q->where('type', $type))
+            ->when($request->statut, fn ($q, $statut) => $q->where('statut', $statut))
+            ->when($request->type, fn ($q, $type) => $q->where('type', $type))
             ->orderByDesc('date_echeance')
             ->paginate($request->per_page ?? 15);
 

@@ -17,13 +17,15 @@ class AdminProprietaireController extends Controller
             ->when($request->search, function ($query, $search) {
                 $query->whereHas('user', function ($q) use ($search) {
                     $q->where('nom', 'like', "%{$search}%")
-                      ->orWhere('prenom', 'like', "%{$search}%")
-                      ->orWhere('email', 'like', "%{$search}%");
+                        ->orWhere('prenom', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
                 });
             })
             ->when($request->statut, function ($query, $statut) {
                 // filtrer par subscription_status : active, trial, expired, cancelled
-                $query->where('subscription_status', $statut);
+                // map trial to free_trial
+                $status = $statut === 'trial' ? 'free_trial' : $statut;
+                $query->where('subscription_status', $status);
             })
             ->when($request->is_actif !== null, function ($query) use ($request) {
                 $query->where('is_actif', filter_var($request->is_actif, FILTER_VALIDATE_BOOLEAN));
@@ -33,7 +35,7 @@ class AdminProprietaireController extends Controller
 
         return response()->json([
             'success' => true,
-            'data'    => $proprietaires
+            'data' => $proprietaires,
         ]);
     }
 
@@ -46,22 +48,22 @@ class AdminProprietaireController extends Controller
             'user',
             'proprietes',
             'subscriptions',
-            'activeSubscription'
+            'activeSubscription',
         ])->findOrFail($id);
 
         // Stats rapides du propriétaire
         $stats = [
-            'total_proprietes'  => $proprietaire->proprietes()->count(),
-            'total_logements'   => $proprietaire->proprietes()
-                                    ->withCount('logements')
-                                    ->get()
-                                    ->sum('logements_count'),
+            'total_proprietes' => $proprietaire->proprietes()->count(),
+            'total_logements' => $proprietaire->proprietes()
+                ->withCount('logements')
+                ->get()
+                ->sum('logements_count'),
         ];
 
         return response()->json([
             'success' => true,
-            'data'    => $proprietaire,
-            'stats'   => $stats
+            'data' => $proprietaire,
+            'stats' => $stats,
         ]);
     }
 
@@ -76,7 +78,7 @@ class AdminProprietaireController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Propriétaire activé avec succès.',
-            'data'    => $proprietaire
+            'data' => $proprietaire,
         ]);
     }
 
@@ -91,7 +93,7 @@ class AdminProprietaireController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Propriétaire suspendu avec succès.',
-            'data'    => $proprietaire
+            'data' => $proprietaire,
         ]);
     }
 }

@@ -13,8 +13,8 @@ class ActivityLogger
         try {
             ActivityLog::create([
                 'description' => $description,
-                'properties'  => $properties,
-                'user_id'     => $userId ?? (Auth::check() ? Auth::user()->id : null),
+                'properties' => $properties,
+                'user_id' => $userId ?? (Auth::check() ? Auth::user()->id : null),
             ]);
         } catch (\Exception $e) {
             Log::error('ActivityLogger error: '.$e->getMessage());

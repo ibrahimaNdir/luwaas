@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         // Check if column doesn't exist before adding it
-        if (!Schema::hasColumn('proprietaires', 'payout_channel_preference')) {
+        if (! Schema::hasColumn('proprietaires', 'payout_channel_preference')) {
             Schema::table('proprietaires', function (Blueprint $table) {
                 $table->enum('payout_channel_preference', ['wave', 'orange_money', 'free_money', 'bank_transfer'])->nullable()->after('telephone');
             });

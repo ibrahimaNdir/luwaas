@@ -20,9 +20,8 @@ return new class extends Migration
                 ->onDelete('cascade');
 
             $table->string('locataire_id')->unique(); // Identifiant unique propre au locataire
-           
-            $table->boolean('is_actif')->default(true); // Activation/désactivation sans suppression
 
+            $table->boolean('is_actif')->default(true); // Activation/désactivation sans suppression
 
             $table->timestamps();
         });

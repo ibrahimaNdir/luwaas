@@ -34,8 +34,6 @@ return new class extends Migration
             $table->decimal('mensualite_caution', 12, 2)->default(0);
             $table->unsignedTinyInteger('mois_etalement_restants')->default(0);
 
-
-
             // ═══════════════════════════════════════════════════════════
             // DATES & ÉCHÉANCES
             // ═══════════════════════════════════════════════════════════

@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Bail;
 use App\Models\User;
 
 class UserServices
@@ -11,5 +10,4 @@ class UserServices
     {
         return User::all();
     }
-
 }

@@ -14,7 +14,7 @@ class AdminPropertyController extends Controller
             ->withCount('logements')
             ->when($request->search, function ($q, $search) {
                 $q->where('nom', 'like', "%{$search}%")
-                  ->orWhere('adresse', 'like', "%{$search}%");
+                    ->orWhere('adresse', 'like', "%{$search}%");
             })
             ->orderByDesc('created_at')
             ->paginate($request->per_page ?? 15);

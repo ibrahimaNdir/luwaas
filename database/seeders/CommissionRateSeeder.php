@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\CommissionRate;
+use Illuminate\Database\Seeder;
 
 class CommissionRateSeeder extends Seeder
 {
@@ -16,7 +16,6 @@ class CommissionRateSeeder extends Seeder
         CommissionRate::truncate();
 
         $rates = [];
-
         // =========================================
         // Taux PSP PayDunya
         // =========================================

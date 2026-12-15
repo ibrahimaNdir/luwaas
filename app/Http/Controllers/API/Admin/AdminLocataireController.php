@@ -27,12 +27,12 @@ class AdminLocataireController extends Controller
         $locataire->update(['is_actif' => false]);
 
         $adminId = $request->user()?->id ?? 'unknown';
-Log::info("Locataire {$locataire->id} suspendu par admin {$adminId}");
+        Log::info("Locataire {$locataire->id} suspendu par admin {$adminId}");
 
         return response()->json([
             'success' => true,
             'message' => 'Compte locataire suspendu avec succès.',
-            'data'    => $locataire,
+            'data' => $locataire,
         ]);
     }
 
@@ -46,12 +46,12 @@ Log::info("Locataire {$locataire->id} suspendu par admin {$adminId}");
         $locataire->update(['is_actif' => true]);
 
         $adminId = $request->user()?->id ?? 'unknown';
-Log::info("Locataire {$locataire->id} réactivé par admin {$adminId}");
+        Log::info("Locataire {$locataire->id} réactivé par admin {$adminId}");
 
         return response()->json([
             'success' => true,
             'message' => 'Compte locataire réactivé avec succès.',
-            'data'    => $locataire,
+            'data' => $locataire,
         ]);
     }
 }

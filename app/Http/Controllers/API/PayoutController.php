@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\PayoutResource;
 use App\Models\Payout;
 use App\Models\Proprietaire;
-use Illuminate\Http\Request;
-use App\Http\Resources\PayoutResource;
 use App\Services\LandlordEarningsService;
+use Illuminate\Http\Request;
 
 class PayoutController extends Controller
 {

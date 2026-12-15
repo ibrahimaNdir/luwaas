@@ -1,4 +1,5 @@
 <?php
+
 // app/Http/Middleware/EnsurePhoneIsVerified.php
 
 namespace App\Http\Middleware;
@@ -10,10 +11,10 @@ class EnsurePhoneIsVerified
 {
     public function handle(Request $request, Closure $next)
     {
-        if (!$request->user() || !$request->user()->hasVerifiedPhone()) {
+        if (! $request->user() || ! $request->user()->hasVerifiedPhone()) {
             return response()->json([
                 'message' => 'Veuillez vérifier votre numéro de téléphone avant de continuer.',
-                'code'    => 'PHONE_NOT_VERIFIED'
+                'code' => 'PHONE_NOT_VERIFIED',
             ], 403);
         }
 

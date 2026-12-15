@@ -4,11 +4,13 @@ namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProprieteRequest;
+use App\Http\Resources\ProprieteDetailResource;
 use App\Http\Resources\ProprieteResource;
 use App\Models\Propriete;
 use App\Services\PropertyService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Http\Resources\ProprieteDetailResource;
 
 class PropertyController extends Controller
 {
@@ -25,7 +27,7 @@ class PropertyController extends Controller
             $items = $this->propertyService->index();
         } catch (\Exception $e) {
             return response()->json([
-                'message' => 'Erreur lors de la récupération des propriétés : ' . $e->getMessage()
+                'message' => 'Erreur lors de la récupération des propriétés : '.$e->getMessage(),
             ], 500);
         }
 
@@ -43,12 +45,12 @@ class PropertyController extends Controller
             );
 
             return response()->json([
-                'message'   => 'Propriété ajoutée avec succès.',
+                'message' => 'Propriété ajoutée avec succès.',
                 'propriete' => new ProprieteResource($propriete),
             ], 201);
         } catch (\Exception $e) {
             return response()->json([
-                'message' => 'Erreur lors de la création : ' . $e->getMessage()
+                'message' => 'Erreur lors de la création : '.$e->getMessage(),
             ], 500);
         }
     }
@@ -63,13 +65,13 @@ class PropertyController extends Controller
                 ->firstOrFail();
 
             $propriete->delete();
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        } catch (ModelNotFoundException $e) {
             return response()->json([
-                'message' => 'Propriété non trouvée ou non autorisée.'
+                'message' => 'Propriété non trouvée ou non autorisée.',
             ], 404);
         } catch (\Exception $e) {
             return response()->json([
-                'message' => 'Erreur lors de la suppression : ' . $e->getMessage()
+                'message' => 'Erreur lors de la suppression : '.$e->getMessage(),
             ], 500);
         }
 
@@ -85,7 +87,7 @@ class PropertyController extends Controller
 
             $updated = $this->propertyService->updatePropriete($propriete, $request->validated());
 
-            if (!$updated) {
+            if (! $updated) {
                 return response()->json([
                     'message' => 'Erreur lors de la mise à jour : aucune modification effectuée.',
                 ], 500);
@@ -94,16 +96,16 @@ class PropertyController extends Controller
             $propriete->refresh();
 
             return response()->json([
-                'message'   => 'Propriété mise à jour avec succès.',
+                'message' => 'Propriété mise à jour avec succès.',
                 'propriete' => new ProprieteResource($propriete),
             ]);
-        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        } catch (ModelNotFoundException $e) {
             return response()->json([
-                'message' => 'Propriété non trouvée ou non autorisée.'
+                'message' => 'Propriété non trouvée ou non autorisée.',
             ], 404);
         } catch (\Exception $e) {
             return response()->json([
-                'message' => 'Erreur lors de la mise à jour : ' . $e->getMessage()
+                'message' => 'Erreur lors de la mise à jour : '.$e->getMessage(),
             ], 500);
         }
     }
@@ -120,7 +122,7 @@ class PropertyController extends Controller
             $items = $this->propertyService->indexByOwner($proprietaireId);
         } catch (\Exception $e) {
             return response()->json([
-                'message' => 'Erreur lors de la récupération des propriétés : ' . $e->getMessage()
+                'message' => 'Erreur lors de la récupération des propriétés : '.$e->getMessage(),
             ], 500);
         }
 
@@ -138,7 +140,7 @@ class PropertyController extends Controller
             );
         } catch (\Exception $e) {
             return response()->json([
-                'message' => 'Erreur lors de la recherche : ' . $e->getMessage()
+                'message' => 'Erreur lors de la recherche : '.$e->getMessage(),
             ], 500);
         }
 
@@ -153,17 +155,14 @@ class PropertyController extends Controller
             $count = $this->propertyService->countByOwner($proprietaireId);
         } catch (\Exception $e) {
             return response()->json([
-                'message' => 'Erreur lors du comptage des propriétés : ' . $e->getMessage()
+                'message' => 'Erreur lors du comptage des propriétés : '.$e->getMessage(),
             ], 500);
         }
 
         return response()->json([
-            'total_proprietes' => $count
+            'total_proprietes' => $count,
         ]);
     }
-
-
-      
 
     public function show(Request $request, int $id)
     {
@@ -173,15 +172,15 @@ class PropertyController extends Controller
             $data = $this->propertyService->getDetailsWithStats($id, $proprietaireId);
         } catch (\Exception $e) {
             return response()->json([
-                'message' => 'Erreur lors de la récupération des détails : ' . $e->getMessage()
+                'message' => 'Erreur lors de la récupération des détails : '.$e->getMessage(),
             ], 500);
         }
 
-        if (!$data) {
+        if (! $data) {
             return response()->json(['message' => 'Propriété non trouvée'], 404);
         }
 
-        return new ProprieteDetailResource((object)$data);
+        return new ProprieteDetailResource((object) $data);
     }
 
     // ═════════════════════════════════════════════
@@ -217,22 +216,22 @@ class PropertyController extends Controller
     private function proprietaireId(Request $request): int
     {
         $id = $request->user()?->proprietaire?->id ?? null;
-        abort_if(!$id, 403, 'Non autorisé.');
+        abort_if(! $id, 403, 'Non autorisé.');
+
         return $id;
     }
 
     /**
      * Retourne la liste de tous les locataires du propriétaire connecté.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
+     * @return JsonResponse
      */
     public function allLocataires(Request $request)
     {
         // Récupérer l'ID du propriétaire connecté
         $ownerId = auth()->user()->proprietaire->id ?? null;
 
-        if (!$ownerId) {
+        if (! $ownerId) {
             return response()->json([
                 'success' => false,
                 'message' => 'Propriétaire non trouvé.',
@@ -243,7 +242,7 @@ class PropertyController extends Controller
         $proprietes = Propriete::where('proprietaire_id', $ownerId)
             ->with([
                 'locataires.user:id,nom,prenom,telephone',   // seules les colonnes nécessaires
-                'locataires.logement:id,numero,adresse'     // logement occupé
+                'locataires.logement:id,numero,adresse',     // logement occupé
             ])
             ->get();
 
@@ -251,24 +250,24 @@ class PropertyController extends Controller
         $locataires = $proprietes->flatMap(function ($prop) {
             return $prop->locataires->map(function ($loc) use ($prop) {
                 return [
-                    'locataire_id'   => $loc->id,
-                    'nom'            => $loc->user->nom,
-                    'prenom'         => $loc->user->prenom,
-                    'telephone'      => $loc->user->telephone ?? null,
-                    'logement'       => [
-                        'numero'   => $loc->logement->numero ?? null,
-                        'adresse'  => $loc->logement->adresse ?? null,
+                    'locataire_id' => $loc->id,
+                    'nom' => $loc->user->nom,
+                    'prenom' => $loc->user->prenom,
+                    'telephone' => $loc->user->telephone ?? null,
+                    'logement' => [
+                        'numero' => $loc->logement->numero ?? null,
+                        'adresse' => $loc->logement->adresse ?? null,
                     ],
                     // Optionnel : on peut aussi renvoyer l’ID de la propriété pour le contexte
                     'propriete_id' => $prop->id,
-                    'propriete_nom'=> $prop->nom,
+                    'propriete_nom' => $prop->nom,
                 ];
             });
         });
 
         return response()->json([
             'success' => true,
-            'data'    => $locataires->values()->all(),   // ré‑indexer le tableau
+            'data' => $locataires->values()->all(),   // ré‑indexer le tableau
         ]);
     }
 }

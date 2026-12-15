@@ -25,28 +25,28 @@ class BictorysGateway implements PaymentGatewayInterface
         $apiKey = config('services.bictorys.api_key');
         $privateKey = config('services.bictorys.private_key');
 
-        if (!$apiUrl || !$apiKey || !$privateKey) {
+        if (! $apiUrl || ! $apiKey || ! $privateKey) {
             throw new \Exception('Configuration Bictorys manquante');
         }
 
         $response = Http::withHeaders([
-            'Authorization' => 'Bearer ' . $apiKey,
+            'Authorization' => 'Bearer '.$apiKey,
             'Content-Type' => 'application/json',
-        ])->post($apiUrl . '/v1/checkout/create', [
-            'amount'       => (int) $transaction->montant,
-            'currency'     => 'XOF',
-            'external_id'  => $transaction->reference,
+        ])->post($apiUrl.'/v1/checkout/create', [
+            'amount' => (int) $transaction->montant,
+            'currency' => 'XOF',
+            'external_id' => $transaction->reference,
             'phone_number' => $this->getPhoneNumberFromTransaction($transaction),
-            'narration'    => $options['description'] ?? 'Paiement Luwaas',
-            'channel'      => $options['channel'] ?? 'wave',
+            'narration' => $options['description'] ?? 'Paiement Luwaas',
+            'channel' => $options['channel'] ?? 'wave',
         ]);
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             Log::error('Bictorys initiateCheckout failed', [
                 'transaction_id' => $transaction->id,
-                'response'       => $response->json(),
+                'response' => $response->json(),
             ]);
-            throw new \Exception('Erreur Bictorys : ' . ($response['response_text'] ?? 'Inconnue'));
+            throw new \Exception('Erreur Bictorys : '.($response['response_text'] ?? 'Inconnue'));
         }
 
         $result = $response->json();
@@ -57,13 +57,13 @@ class BictorysGateway implements PaymentGatewayInterface
 
         Log::info('Bictorys checkout créé', [
             'transaction_id' => $transaction->id,
-            'token'          => $token,
+            'token' => $token,
         ]);
 
         return [
-            'token'       => $token,
+            'token' => $token,
             'payment_url' => $paymentUrl,
-            'raw'         => $result,
+            'raw' => $result,
         ];
     }
 
@@ -76,30 +76,30 @@ class BictorysGateway implements PaymentGatewayInterface
         $apiKey = config('services.bictorys.api_key');
         $privateKey = config('services.bictorys.private_key');
 
-        if (!$apiUrl || !$apiKey || !$privateKey) {
+        if (! $apiUrl || ! $apiKey || ! $privateKey) {
             throw new \Exception('Configuration Bictorys manquante');
         }
 
         $phoneNumber = $this->normalizePhoneNumber($recipient);
 
         $response = Http::withHeaders([
-            'Authorization' => 'Bearer ' . $apiKey,
+            'Authorization' => 'Bearer '.$apiKey,
             'Content-Type' => 'application/json',
-        ])->post($apiUrl . '/v1/disbursement', [
-            'amount'       => (float) $amount,
-            'currency'     => 'XOF',
+        ])->post($apiUrl.'/v1/disbursement', [
+            'amount' => (float) $amount,
+            'currency' => 'XOF',
             'phone_number' => $phoneNumber,
-            'narration'    => 'Paiement loyer Luwaas',
-            'reference'    => uniqid(),
+            'narration' => 'Paiement loyer Luwaas',
+            'reference' => uniqid(),
         ]);
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             $errorMessage = $response['response_text'] ?? 'Erreur inconnue';
             Log::error("Bictorys directPayout failed pour {$recipient}", [
-                'montant'  => $amount,
+                'montant' => $amount,
                 'response' => $response->json(),
             ]);
-            throw new \Exception('Échec reversement bailleur : ' . $errorMessage);
+            throw new \Exception('Échec reversement bailleur : '.$errorMessage);
         }
 
         Log::info("Bictorys PER réussi vers {$recipient}", ['montant' => $amount]);
@@ -114,20 +114,23 @@ class BictorysGateway implements PaymentGatewayInterface
     {
         $webhookSecret = config('services.bictorys.webhook_secret');
 
-        if (!$webhookSecret) {
+        if (! $webhookSecret) {
             Log::error('Bictorys webhook secret missing in configuration');
+
             return false;
         }
 
         $payload = $request->getContent();
-        if (!$payload) {
+        if (! $payload) {
             Log::warning('Empty payload received for Bictorys webhook');
+
             return false;
         }
 
         $signature = $request->header('BICTORYS-SIGNATURE');
-        if (!$signature) {
+        if (! $signature) {
             Log::warning('BICTORYS-SIGNATURE header missing in webhook request');
+
             return false;
         }
 
@@ -152,10 +155,10 @@ class BictorysGateway implements PaymentGatewayInterface
 
         $status = match (strtolower($rawStatus)) {
             'completed', 'success', 'settled' => 'completed',
-            'cancelled', 'canceled'           => 'cancelled',
-            'failed', 'error', 'declined'     => 'failed',
-            'pending', 'processing'           => 'pending',
-            default                           => $rawStatus,
+            'cancelled', 'canceled' => 'cancelled',
+            'failed', 'error', 'declined' => 'failed',
+            'pending', 'processing' => 'pending',
+            default => $rawStatus,
         };
 
         $amount = (float) (
@@ -172,9 +175,9 @@ class BictorysGateway implements PaymentGatewayInterface
             ?? $token;
 
         return [
-            'token'           => $token,
-            'status'          => $status,
-            'amount'          => $amount,
+            'token' => $token,
+            'status' => $status,
+            'amount' => $amount,
             'transaction_ref' => $transactionRef,
         ];
     }
@@ -188,7 +191,7 @@ class BictorysGateway implements PaymentGatewayInterface
             ->whereDate('valid_from', '<=', today())
             ->where(function ($q) {
                 $q->whereNull('valid_to')
-                  ->orWhereDate('valid_to', '>=', today());
+                    ->orWhereDate('valid_to', '>=', today());
             })
             ->orderByDesc('valid_from')
             ->value('rate_percent');
@@ -224,7 +227,7 @@ class BictorysGateway implements PaymentGatewayInterface
             && isset($transaction->paiement->bail->logement) && $transaction->paiement->bail->logement
             && isset($transaction->paiement->bail->logement->propriete) && $transaction->paiement->bail->logement->propriete
             && isset($transaction->paiement->bail->logement->propriete->proprietaire) && $transaction->paiement->bail->logement->propriete->proprietaire
-            && !empty($transaction->paiement->bail->logement->propriete->proprietaire->telephone)
+            && ! empty($transaction->paiement->bail->logement->propriete->proprietaire->telephone)
         ) {
             return $transaction->paiement->bail->logement->propriete->proprietaire->telephone;
         }
@@ -242,13 +245,13 @@ class BictorysGateway implements PaymentGatewayInterface
         }
 
         if (preg_match('/^0/', $phoneNumber)) {
-            return '+221' . substr($phoneNumber, 1);
+            return '+221'.substr($phoneNumber, 1);
         }
 
         if (preg_match('/^221/', $phoneNumber)) {
-            return '+' . $phoneNumber;
+            return '+'.$phoneNumber;
         }
 
-        return '+221' . $phoneNumber;
+        return '+221'.$phoneNumber;
     }
 }

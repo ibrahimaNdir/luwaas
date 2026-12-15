@@ -6,13 +6,13 @@ return [
 
     'mailers' => [
         'smtp' => [
-            'transport'    => 'smtp',
-            'host'         => env('MAIL_HOST', 'smtp.mailgun.org'),
-            'port'         => env('MAIL_PORT', 587),
-            'encryption'   => env('MAIL_ENCRYPTION', 'tls'),
-            'username'     => env('MAIL_USERNAME'),
-            'password'     => env('MAIL_PASSWORD'),
-            'timeout'      => null,
+            'transport' => 'smtp',
+            'host' => env('MAIL_HOST', 'smtp.mailgun.org'),
+            'port' => env('MAIL_PORT', 587),
+            'encryption' => env('MAIL_ENCRYPTION', 'tls'),
+            'username' => env('MAIL_USERNAME'),
+            'password' => env('MAIL_PASSWORD'),
+            'timeout' => null,
             'local_domain' => env('MAIL_EHLO_DOMAIN'),
         ],
 
@@ -30,12 +30,12 @@ return [
 
         'sendmail' => [
             'transport' => 'sendmail',
-            'path'      => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),
+            'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),
         ],
 
         'log' => [
             'transport' => 'log',
-            'channel'   => env('MAIL_LOG_CHANNEL'),
+            'channel' => env('MAIL_LOG_CHANNEL'),
         ],
 
         'array' => [
@@ -44,33 +44,33 @@ return [
 
         'failover' => [
             'transport' => 'failover',
-            'mailers'   => ['smtp', 'log'],
+            'mailers' => ['smtp', 'log'],
         ],
 
         // ✅ Mailtrap (développement)
         'mailtrap' => [
-            'transport'  => 'smtp',
-            'host'       => env('MAILTRAP_HOST', 'sandbox.smtp.mailtrap.io'),
-            'port'       => env('MAILTRAP_PORT', 2525),
+            'transport' => 'smtp',
+            'host' => env('MAILTRAP_HOST', 'sandbox.smtp.mailtrap.io'),
+            'port' => env('MAILTRAP_PORT', 2525),
             'encryption' => 'tls',
-            'username'   => env('MAILTRAP_USERNAME'),
-            'password'   => env('MAILTRAP_PASSWORD'),
+            'username' => env('MAILTRAP_USERNAME'),
+            'password' => env('MAILTRAP_PASSWORD'),
         ],
 
         // ✅ Brevo (production)
         'brevo' => [
-            'transport'  => 'smtp',
-            'host'       => env('BREVO_HOST', 'smtp-relay.brevo.com'),
-            'port'       => env('BREVO_PORT', 587),
+            'transport' => 'smtp',
+            'host' => env('BREVO_HOST', 'smtp-relay.brevo.com'),
+            'port' => env('BREVO_PORT', 587),
             'encryption' => 'tls',
-            'username'   => env('BREVO_USERNAME'),
-            'password'   => env('BREVO_PASSWORD'),
+            'username' => env('BREVO_USERNAME'),
+            'password' => env('BREVO_PASSWORD'),
         ],
     ],
 
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'noreply@luwaas.sn'), // ← corrigé
-        'name'    => env('MAIL_FROM_NAME', 'Luwaas'),               // ← corrigé
+        'name' => env('MAIL_FROM_NAME', 'Luwaas'),               // ← corrigé
     ],
 
     'markdown' => [

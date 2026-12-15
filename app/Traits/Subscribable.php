@@ -4,16 +4,17 @@ namespace App\Traits;
 
 use App\Models\Plan;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 
 /**
  * @property string $subscription_status
  * @property string|null $plan
  * @property string|null $billing_cycle
- * @property \Carbon\Carbon|null $subscription_ends_at
- * @property \Carbon\Carbon|null $cancelled_at
- * @property \Carbon\Carbon|null $expiration_notified_at
- * @property \Carbon\Carbon|null $choice_notified_at
- * @property \Carbon\Carbon|null $choice_made_at
+ * @property Carbon|null $subscription_ends_at
+ * @property Carbon|null $cancelled_at
+ * @property Carbon|null $expiration_notified_at
+ * @property Carbon|null $choice_notified_at
+ * @property Carbon|null $choice_made_at
  */
 trait Subscribable
 {
@@ -38,8 +39,9 @@ trait Subscribable
             return true;
         }
 
-        // Pour les plans payants (Pro), on vérifie le statut et la date de fin
-        return $this->subscription_status === 'active'
+        // Pour les plans payants (Pro), on vérifie le statut et la date de fin.
+        // Un abonnement annulé conserve l'accès jusqu'à sa date de fin.
+        return in_array($this->subscription_status, ['active', 'cancelled'])
             && $this->plan !== null
             && $this->subscription_ends_at instanceof Carbon
             && $this->subscription_ends_at->isFuture();
@@ -64,16 +66,41 @@ trait Subscribable
         return true;
     }
 
+    /**
+     * Vérifie si le propriétaire peut publier un nouveau logement
+     * en fonction de la limite de son plan.
+     */
     public function canPublishLogement(): bool
     {
-        // Modèle v4 : La publication de logements est TOUJOURS GRATUITE ET ILLIMITÉE
-        return true;
+        $plan = $this->resolvedPlan();
+
+        // Pas de plan résolu → bloquer par sécurité
+        if (! $plan) {
+            return false;
+        }
+
+        $publishedCount = $this->vacantPublishedLogements()->count();
+
+        Log::debug('Subscribable->canPublishLogement: plan='.($plan ? $plan->tier : 'null').', publications_max='.($plan->publications_max ?? 'null').', publishedCount='.$publishedCount);
+
+        return $publishedCount < $plan->publications_max;
     }
 
+    /**
+     * Nombre de publications restantes selon le plan.
+     */
     public function publicationsLeft(): int
     {
-        // Illimité pour tous
-        return 999;
+        $plan = $this->resolvedPlan();
+
+        // Pas de plan résolu → 0 publication possible
+        if (! $plan) {
+            return 0;
+        }
+
+        $publishedCount = $this->vacantPublishedLogements()->count();
+
+        return max(0, $plan->publications_max - $publishedCount);
     }
 
     // ─────────────────────────────────────────
@@ -84,14 +111,15 @@ trait Subscribable
     {
         $tier = $this->plan ?? 'starter';
 
-        if ($tier === 'starter') {
-            return Plan::where('tier', 'starter')
+        if ($tier === 'starter' || $tier === 'free') {
+            return Plan::where('tier', $tier)
                 ->where('is_active', true)
                 ->first();
         }
 
-        return Plan::where('tier', $this->tier)
-            ->where('billing_cycle', $this->billing_cycle)
+        return Plan::where('tier', $tier)
+            ->when($this->billing_cycle, fn ($q) => $q->where('billing_cycle', $this->billing_cycle))
+            ->when(! $this->billing_cycle, fn ($q) => $q->whereNull('billing_cycle'))
             ->where('is_active', true)
             ->first();
     }
@@ -99,8 +127,6 @@ trait Subscribable
     // ─────────────────────────────────────────
     // 4. PUBLICATIONS
     // ─────────────────────────────────────────
-
-  
 
     // ─────────────────────────────────────
     // 5. EXPIRATION TRACKING
@@ -165,9 +191,12 @@ trait Subscribable
      */
     public function vacantPublishedLogements()
     {
-        return $this->logements()
+        $result = $this->logements()
             ->where('statut_publication', 'publie')
-            ->whereDoesntHave('bails', fn ($q) => $q->where('status', 'actif'));
+            ->whereDoesntHave('baux', fn ($q) => $q->where('status', 'actif'));
+        Log::debug('Subscribable->vacantPublishedLogements: count='.$result->count().', sql='.$result->toSql());
+
+        return $result;
     }
 
     /**
@@ -177,6 +206,7 @@ trait Subscribable
     {
         $limit = 5; // limite Starter
         $excess = $this->vacantPublishedLogements()->count() - $limit;
+
         return $excess > 0 ? $excess : 0;
     }
 
@@ -192,8 +222,8 @@ trait Subscribable
             ->where('archived_reason', 'subscription_expiration')
             ->update([
                 'statut_publication' => 'publie',
-                'archived_reason'    => null,
-                'archived_at'        => null,
+                'archived_reason' => null,
+                'archived_at' => null,
             ]);
     }
 
@@ -208,22 +238,21 @@ trait Subscribable
         if (! $plan) {
             return [
                 'plan' => null,
-                'publications_max' => null,
+                'publications_max' => 0,
                 'publications_used' => 0,
                 'publications_left' => 0,
             ];
         }
 
-        $publishedCount = $this->logements()
-            ->where('statut_publication', 'publie')
-            ->whereDoesntHave('bails', fn ($q) => $q->where('status', 'actif'))
-            ->count();
+        $publishedCount = $this->vacantPublishedLogements()->count();
 
         return [
             'plan' => $this->plan,
             'publications_max' => $plan->publications_max,
             'publications_used' => $publishedCount,
-            'publications_left' => max(0, $plan->publications_max - $publishedCount),
+            'publications_left' => is_null($plan->publications_max)
+                ? 0
+                : max(0, $plan->publications_max - $publishedCount),
         ];
     }
 
@@ -234,11 +263,8 @@ trait Subscribable
     public function subscriptionSummary(): array
     {
         $plan = $this->resolvedPlan();
-        
-        $publishedCount = $this->logements()
-            ->where('statut_publication', 'publie')
-            ->where('statut_occupe', 'disponible')
-            ->count();
+
+        $publishedCount = $this->vacantPublishedLogements()->count();
 
         $currentPrice = 0;
         if ($plan) {
@@ -251,9 +277,9 @@ trait Subscribable
             'billing_cycle' => $this->billing_cycle,
             'has_access' => $this->hasAccess(),
             'can_access_backoffice' => $this->canAccessBackOffice(),
-            'can_publish' => $this->canPublishLogement(), // Toujours true
+            'can_publish' => $this->canPublishLogement(),
             'is_pro' => $this->isPro(),
-            'ends_at' => $this->subscription_ends_at, // Null pour Starter
+            'ends_at' => $this->subscription_ends_at,
             'current_price_estimation' => $currentPrice,
             'limits' => $this->planLimits(),
         ];
@@ -263,7 +289,7 @@ trait Subscribable
     {
         $plan = $this->resolvedPlan();
 
-        if (!$plan || !is_array($plan->features)) {
+        if (! $plan || ! is_array($plan->features)) {
             return false;
         }
 

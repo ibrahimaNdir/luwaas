@@ -19,6 +19,8 @@ class AdminPriority2Test extends TestCase
     {
         parent::setUp();
 
+        $this->seed();
+
         $this->mock(NotificationService::class, function ($mock) {
             $mock->shouldReceive('sendToUser')->andReturn(true);
             $mock->shouldReceive('sendToMultipleUsers')->andReturn(1);
@@ -43,7 +45,7 @@ class AdminPriority2Test extends TestCase
         $this->assertSame('free_trial', $proprietaire->subscription_status);
         $this->assertSame('free', $proprietaire->plan);
         $this->assertNull($proprietaire->billing_cycle);
-        $this->assertTrue($proprietaire->trial_ends_at->greaterThan(now()->addDays(14)));
+        $this->assertNull($proprietaire->trial_ends_at);
         $this->assertTrue($proprietaire->canPublishLogement());
     }
 
@@ -146,7 +148,6 @@ class AdminPriority2Test extends TestCase
             'proprietaire_id'     => 'PROP-P2-FREE',
             'subscription_status' => 'free_trial',
             'plan'                => 'free',
-            'trial_ends_at'       => now()->addDays(15),
             'is_actif'            => true,
         ]);
     }

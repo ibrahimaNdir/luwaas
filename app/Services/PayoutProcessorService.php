@@ -2,16 +2,16 @@
 
 namespace App\Services;
 
+use App\Constants\PaymentStatus;
 use App\Models\Payout;
-use App\Services\GatewayResolver;
-use App\Services\PhoneNumberFormatter;
+use App\Models\PayoutMethod;
 use App\Models\Proprietaire;
 use Illuminate\Support\Facades\Log;
-use App\Constants\PaymentStatus;
 
 class PayoutProcessorService
 {
     protected GatewayResolver $gatewayResolver;
+
     protected NotificationService $notificationService;
 
     public function __construct(GatewayResolver $gatewayResolver, NotificationService $notificationService)
@@ -24,7 +24,6 @@ class PayoutProcessorService
      * Traite un versement en attente
      * À adapter selon vos prestataires de versement (banques, opérateurs mobile money)
      *
-     * @param Payout $payout
      * @return array Résultat du traitement
      */
     public function processPayout(Payout $payout): array
@@ -41,22 +40,18 @@ class PayoutProcessorService
             // Récupérer la méthode de versement du propriétaire
             $payoutMethod = $payout->payoutMethod;
 
-            if (!$payoutMethod) {
+            if (! $payoutMethod) {
                 throw new \Exception("Méthode de versement introuvable pour le versement {$payout->id}");
             }
 
             // Préparer les données pour l'appel au gateway
             $amount = (float) $payout->net_amount_to_owner;
-            $reference = $payout->reference;
-
-            // Résoudre le numéro de téléphone et le canal de versement
             $phoneNumber = $this->resolvePayoutPhone($payoutMethod, $payout->proprietaire);
+            $phoneNumber = PhoneNumberFormatter::formatE164($phoneNumber);
             $channel = $this->resolvePayoutChannel($payoutMethod, $payout->proprietaire);
 
-            $phoneNumber = PhoneNumberFormatter::formatE164($phoneNumber);
-
             // Effectuer le versement via le gateway approprié
-            $payoutResult = $gateway->processPayout($amount, $phoneNumber, $reference, $channel);
+            $payoutResult = $gateway->directPayout($phoneNumber, $amount);
 
             if ($payoutResult['success']) {
                 // Marquer comme complété
@@ -101,7 +96,7 @@ class PayoutProcessorService
 
                 return [
                     'success' => false,
-                    'message' => 'Échec du versement : ' . ($payoutResult['error'] ?? 'Inconnu'),
+                    'message' => 'Échec du versement : '.($payoutResult['error'] ?? 'Inconnu'),
                 ];
             }
         } catch (\Exception $e) {
@@ -125,25 +120,21 @@ class PayoutProcessorService
      * 2. Téléphone préféré du propriétaire
      * 3. Téléphone legacy du propriétaire
      * 4. Téléphone par défaut du système (devrait être géré ailleurs)
-     *
-     * @param \App\Models\PayoutMethod $payoutMethod
-     * @param \App\Models\Proprietaire $proprietaire
-     * @return string
      */
-    private function resolvePayoutPhone(\App\Models\PayoutMethod $payoutMethod, Proprietaire $proprietaire): string
+    private function resolvePayoutPhone(PayoutMethod $payoutMethod, Proprietaire $proprietaire): string
     {
         // 1. Número explicite défini pour cette méthode de versement (priorité haute)
-        if (!empty($payoutMethod->payout_phone)) {
+        if (! empty($payoutMethod->payout_phone)) {
             return $payoutMethod->payout_phone;
         }
 
         // 2. Téléphone préféré du propriétaire (nouveau champ)
-        if (!empty($proprietaire->payout_phone)) {
+        if (! empty($proprietaire->payout_phone)) {
             return $proprietaire->payout_phone;
         }
 
         // 3. Téléphone legacy du propriétaire (rétrocompatibilité)
-        if (!empty($proprietaire->payout_phone)) {
+        if (! empty($proprietaire->payout_phone)) {
             return $proprietaire->payout_phone;
         }
 
@@ -160,25 +151,21 @@ class PayoutProcessorService
      * 3. Canal legacy du propriétaire (rétrocompatibilité avec champ existant)
      * 4. Canal du paiement entrant (optionnel logique - à implémenter si lié à la transaction)
      * 5. Canal par défaut du système
-     *
-     * @param \App\Models\PayoutMethod $payoutMethod
-     * @param \App\Models\Proprietaire $proprietaire
-     * @return string
      */
-    private function resolvePayoutChannel(\App\Models\PayoutMethod $payoutMethod, Proprietaire $proprietaire): string
+    private function resolvePayoutChannel(PayoutMethod $payoutMethod, Proprietaire $proprietaire): string
     {
         // 1. Canal explicite défini pour cette méthode de versement (priorité haute - permet override manuel)
-        if (!empty($payoutMethod->payout_channel)) {
+        if (! empty($payoutMethod->payout_channel)) {
             return $payoutMethod->payout_channel;
         }
 
         // 2. Préférence de canal du propriétaire (nouveau champ - ce qu'on implémente)
-        if (!empty($proprietaire->payout_channel_preference)) {
+        if (! empty($proprietaire->payout_channel_preference)) {
             return $proprietaire->payout_channel_preference;
         }
 
         // 3. Canal legacy du propriétaire (rétrocompatibilité avec champ existant)
-        if (!empty($proprietaire->payout_channel)) {
+        if (! empty($proprietaire->payout_channel)) {
             return $proprietaire->payout_channel;
         }
 
@@ -201,10 +188,10 @@ class PayoutProcessorService
             $results[] = $this->processPayout($payout);
         }
 
-        $successCount = count(array_filter($results, fn($r) => $r['success']));
+        $successCount = count(array_filter($results, fn ($r) => $r['success']));
         $failCount = count($results) - $successCount;
 
-        Log::info("Traitement des versements en attente terminé", [
+        Log::info('Traitement des versements en attente terminé', [
             'total' => count($pendingPayouts),
             'success' => $successCount,
             'failed' => $failCount,
@@ -221,9 +208,6 @@ class PayoutProcessorService
     /**
      * Envoie une notification au propriétaire lorsqu'un versement est effectué
      * Cette méthode nécessite un service de notification configuré
-     *
-     * @param Payout $payout
-     * @return void
      */
     protected function sendPayoutNotification(Payout $payout): void
     {
@@ -231,8 +215,8 @@ class PayoutProcessorService
             $this->notificationService->sendToUser(
                 $payout->proprietaire->user,
                 'Versement effectué 💰',
-                'Un versement de ' . number_format($payout->net_amount_to_owner, 0, ',', ' ') . ' FCFA a été effectué sur votre compte ' .
-                $payout->payoutMethod->getChannelDisplayName() . '.',
+                'Un versement de '.number_format($payout->net_amount_to_owner, 0, ',', ' ').' FCFA a été effectué sur votre compte '.
+                $payout->payoutMethod->getChannelDisplayName().'.',
                 'payout_completed',
                 [
                     'payout_id' => (string) $payout->id,

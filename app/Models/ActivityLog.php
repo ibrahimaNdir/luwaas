@@ -16,7 +16,7 @@ class ActivityLog extends Model
         'properties',
         'user_id',
         'subject_type',
-        'subject_id'
+        'subject_id',
     ];
 
     protected $casts = [

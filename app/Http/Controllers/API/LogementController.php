@@ -10,6 +10,7 @@ use App\Models\Logement;
 use App\Models\Propriete;
 use App\Services\LogementService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class LogementController extends Controller
 {
@@ -22,24 +23,27 @@ class LogementController extends Controller
     public function index(Request $request)
     {
         $proprietaire = $request->user()->proprietaire;
-        $logements    = $this->logementService->index($proprietaire->id);
+        $logements = $this->logementService->index($proprietaire->id);
 
         return response()->json([
             'logements' => $logements,
-            'total'     => $logements->count(),
-            'limits'    => $proprietaire->planLimits(),
+            'total' => $logements->count(),
+            'limits' => $proprietaire->planLimits(),
         ]);
     }
 
     public function store(LogementRequest $request, $proprieteId)
     {
 
-        $data                 = $request->validated();
+        Log::info('LogementController->store: entered');
+
+        $data = $request->validated();
         $data['propriete_id'] = $proprieteId;
 
+        Log::info('LogementController->store: data='.json_encode($data).', proprieteId='.$proprieteId);
         $logement = $this->logementService->store($data, $request->user()->proprietaire->id);
 
-        abort_if(!$logement, 403, 'La propriété ne vous appartient pas.');
+        abort_if(! $logement, 403, 'La propriété ne vous appartient pas.');
 
         return response()->json($logement, 201);
     }
@@ -49,15 +53,15 @@ class LogementController extends Controller
         $proprietaireId = $this->proprietaireId($request);
 
         $validated = $request->validate([
-            'superficie'            => 'sometimes|numeric|min:0',
-            'nombre_pieces'         => 'sometimes|integer|min:0',
-            'meuble'                => 'sometimes|boolean',
-            'etat'                  => 'sometimes|in:bon,moyen,a_renover',
-            'description'           => 'sometimes|nullable|string',
-            'prix_loyer'            => 'sometimes|numeric|min:0',
-            'nombre_chambres'       => 'sometimes|integer|min:0',
+            'superficie' => 'sometimes|numeric|min:0',
+            'nombre_pieces' => 'sometimes|integer|min:0',
+            'meuble' => 'sometimes|boolean',
+            'etat' => 'sometimes|in:bon,moyen,a_renover',
+            'description' => 'sometimes|nullable|string',
+            'prix_loyer' => 'sometimes|numeric|min:0',
+            'nombre_chambres' => 'sometimes|integer|min:0',
             'nombre_salles_de_bain' => 'sometimes|integer|min:0',
-            //'statut_publication'    => 'sometimes|in:publie,brouillon',
+            // 'statut_publication'    => 'sometimes|in:publie,brouillon',
         ]);
 
         $result = $this->logementService->updateInfos($proprieteId, $id, $proprietaireId, $validated);
@@ -67,12 +71,11 @@ class LogementController extends Controller
         }
 
         return response()->json([
-            'success'  => true,
-            'message'  => 'Logement mis à jour avec succès.',
+            'success' => true,
+            'message' => 'Logement mis à jour avec succès.',
             'logement' => $result['logement'],
         ]);
     }
-
 
     public function destroy(Request $request, $proprieteId, $id)
     {
@@ -99,7 +102,7 @@ class LogementController extends Controller
     public function addPhotos(Request $request, $proprieteId, $logementId)
     {
         $request->validate([
-            'photos'   => 'required',
+            'photos' => 'required',
             'photos.*' => 'image|max:5120',
         ]);
 
@@ -117,7 +120,7 @@ class LogementController extends Controller
 
         return response()->json([
             'message' => 'Photos ajoutées avec succès.',
-            'photos'  => $photos,
+            'photos' => $photos,
         ], 201);
     }
 
@@ -135,7 +138,7 @@ class LogementController extends Controller
     public function countByPropriete($proprieteId)
     {
         return response()->json([
-            'total' => $this->logementService->countByPropriete($proprieteId)
+            'total' => $this->logementService->countByPropriete($proprieteId),
         ]);
     }
 
@@ -150,7 +153,7 @@ class LogementController extends Controller
     {
         $locataireId = $request->user()->locataire->id ?? null;
 
-        abort_if(!$locataireId, 403, 'Non autorisé ou pas de profil locataire.');
+        abort_if(! $locataireId, 403, 'Non autorisé ou pas de profil locataire.');
 
         return LogementLocataireResource::collection(
             $this->logementService->logementsLocataire($locataireId)
@@ -171,29 +174,29 @@ class LogementController extends Controller
             $this->proprietaireId($request)
         );
 
-        abort_if(!$logement, 404, 'Logement non trouvé ou non autorisé.');
+        abort_if(! $logement, 404, 'Logement non trouvé ou non autorisé.');
 
         return response()->json([
-            'message'            => 'Statut mis à jour avec succès.',
+            'message' => 'Statut mis à jour avec succès.',
             'statut_publication' => $logement->statut_publication,
-            'id'                 => $logement->id,
-            'limits'             => $request->user()->proprietaire->planLimits(),
+            'id' => $logement->id,
+            'limits' => $request->user()->proprietaire->planLimits(),
         ]);
     }
 
     public function toggleHighlight(Request $request, $proprieteId, $id)
     {
-        $logement = Logement::whereHas('propriete', fn($q) => $q->where('proprietaire_id', $this->proprietaireId($request)))
+        $logement = Logement::whereHas('propriete', fn ($q) => $q->where('proprietaire_id', $this->proprietaireId($request)))
             ->where('propriete_id', $proprieteId)
             ->where('id', $id)
             ->firstOrFail();
 
         $logement->update([
-            'is_highlighted' => !$logement->is_highlighted
+            'is_highlighted' => ! $logement->is_highlighted,
         ]);
 
         return response()->json([
-            'message'        => 'Mise en avant modifiée avec succès.',
+            'message' => 'Mise en avant modifiée avec succès.',
             'is_highlighted' => $logement->is_highlighted,
         ]);
     }
@@ -231,8 +234,8 @@ class LogementController extends Controller
     public function nearby(Request $request)
     {
         $request->validate([
-            'lat'    => 'required|numeric',
-            'lng'    => 'required|numeric',
+            'lat' => 'required|numeric',
+            'lng' => 'required|numeric',
             'radius' => 'nullable|numeric|min:1|max:50',
         ]);
 
@@ -252,7 +255,6 @@ class LogementController extends Controller
         );
     }
 
-
     public function show(Request $request, int $id)
     {
         $logement = $this->logementService->showForProprietaire(
@@ -260,14 +262,14 @@ class LogementController extends Controller
             $id
         );
 
-        if (!$logement) {
+        if (! $logement) {
             return response()->json([
-                'message' => 'Logement introuvable'
+                'message' => 'Logement introuvable',
             ], 404);
         }
 
         return response()->json([
-            'data' => new LogementProprietaireRessource($logement)
+            'data' => new LogementProprietaireRessource($logement),
         ]);
     }
 
@@ -279,17 +281,16 @@ class LogementController extends Controller
             $id
         );
 
-        if (!$logement) {
+        if (! $logement) {
             return response()->json([
-                'message' => 'Logement introuvable'
+                'message' => 'Logement introuvable',
             ], 404);
         }
 
         return response()->json([
-            'data' => new LogementProprietaireRessource($logement)
+            'data' => new LogementProprietaireRessource($logement),
         ]);
     }
-
 
     // Dans LogementController.php, remplace les méthodes publiques par :
 
@@ -304,18 +305,16 @@ class LogementController extends Controller
     {
         $logement = $this->logementService->getPublishedLogementById($id);
 
-        if (!$logement) {
+        if (! $logement) {
             return response()->json([
-                'message' => 'Logement introuvable'
+                'message' => 'Logement introuvable',
             ], 404);
         }
 
         return response()->json([
-            'data' => new LogementLocataireResource($logement)
+            'data' => new LogementLocataireResource($logement),
         ]);
     }
-
-
 
     // ═══════════════════════════════════════════
     // HELPER PRIVÉ
@@ -324,7 +323,8 @@ class LogementController extends Controller
     private function proprietaireId(Request $request): int
     {
         $id = $request->user()->proprietaire->id ?? null;
-        abort_if(!$id, 403, 'Non autorisé.');
+        abort_if(! $id, 403, 'Non autorisé.');
+
         return $id;
     }
 }

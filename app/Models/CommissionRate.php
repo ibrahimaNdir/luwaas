@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 
 class CommissionRate extends Model
 {
@@ -35,14 +34,12 @@ class CommissionRate extends Model
      */
     protected $casts = [
         'valid_from' => 'date',
-        'valid_to'   => 'date',
+        'valid_to' => 'date',
         'rate_percent' => 'float',
     ];
 
     /**
      * Get the rate as a decimal (e.g., 1.5% -> 0.015).
-     *
-     * @return float
      */
     public function rateAsDecimal(): float
     {
@@ -53,7 +50,6 @@ class CommissionRate extends Model
      * Check if the rate is valid for a given date.
      *
      * @param  string  $date  Date in Y-m-d format or DateTimeInterface
-     * @return bool
      */
     public function isValidForDate($date): bool
     {
@@ -62,7 +58,7 @@ class CommissionRate extends Model
         }
 
         $validFrom = $this->valid_from ? $this->valid_from->format('Y-m-d') : null;
-        $validTo   = $this->valid_to ? $this->valid_to->format('Y-m-d') : null;
+        $validTo = $this->valid_to ? $this->valid_to->format('Y-m-d') : null;
 
         // Check if date is on or after valid_from
         if ($validFrom && $date < $validFrom) {

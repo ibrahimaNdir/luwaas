@@ -36,22 +36,16 @@ class PlatformSetting extends Model
 
     /**
      * Get the value for a given key.
-     *
-     * @param  string  $key
-     * @return string|null
      */
     public static function getValue(string $key): ?string
     {
         $setting = self::where('key', $key)->first();
+
         return $setting ? $setting->value : null;
     }
 
     /**
      * Set the value for a given key.
-     *
-     * @param  string  $key
-     * @param  string  $value
-     * @return void
      */
     public static function setValue(string $key, string $value): void
     {

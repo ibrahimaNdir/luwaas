@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Bail;
 use App\Services\NotificationService;
 use Carbon\Carbon;
+use Illuminate\Console\Command;
 
 class RappelDebutBail extends Command
 {
@@ -51,7 +51,7 @@ class RappelDebutBail extends Command
 
             $logementInfo = $bail->logement
                 ? "{$bail->logement->typelogement} {$bail->logement->numero}"
-                : "votre logement";
+                : 'votre logement';
 
             // 2. Notifier le LOCATAIRE
             if ($bail->locataire && $bail->locataire->user) {
@@ -59,10 +59,10 @@ class RappelDebutBail extends Command
                     $bail->locataire->user,
                     "🏠 Votre bail commence aujourd'hui !",
                     "Votre bail pour {$logementInfo} est maintenant actif. Bonne installation !",
-                    "debut_bail",
+                    'debut_bail',
                     [
-                        'bail_id'     => (string) $bail->id,
-                        'date_debut'  => $bail->date_debut,
+                        'bail_id' => (string) $bail->id,
+                        'date_debut' => $bail->date_debut,
                         'logement_id' => (string) $bail->logement_id,
                     ]
                 );
@@ -72,18 +72,18 @@ class RappelDebutBail extends Command
             // 3. Notifier le BAILLEUR
             if ($bail->proprietaire && $bail->proprietaire->user) {
                 $locataireNom = $bail->locataire->user
-                    ? ucfirst($bail->locataire->user->prenom) . ' ' . ucfirst($bail->locataire->user->nom)
+                    ? ucfirst($bail->locataire->user->prenom).' '.ucfirst($bail->locataire->user->nom)
                     : 'Votre locataire';
 
                 $this->notificationService->sendToUser(
                     $bail->proprietaire->user,
                     "🏠 Bail actif aujourd'hui !",
                     "Le bail de {$locataireNom} pour {$logementInfo} commence aujourd'hui.",
-                    "debut_bail_bailleur",
+                    'debut_bail_bailleur',
                     [
-                        'bail_id'       => (string) $bail->id,
-                        'date_debut'    => $bail->date_debut,
-                        'logement_id'   => (string) $bail->logement_id,
+                        'bail_id' => (string) $bail->id,
+                        'date_debut' => $bail->date_debut,
+                        'logement_id' => (string) $bail->logement_id,
                         'locataire_nom' => $locataireNom,
                     ]
                 );
@@ -94,6 +94,7 @@ class RappelDebutBail extends Command
         }
 
         $this->info("✅ {$count} notifications de début de bail envoyées.");
+
         return 0;
     }
 }

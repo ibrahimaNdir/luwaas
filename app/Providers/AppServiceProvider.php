@@ -2,14 +2,14 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use App\Services\Otp\OtpServiceInterface;
-use App\Services\Otp\EmailOtpService;
-use App\Services\Subscription\SubscriptionService;
-use App\Contracts\SmsProviderInterface;
-use App\Services\Sms\FakeSmsDriver;
 use App\Contracts\PaymentGatewayInterface;
+use App\Contracts\SmsProviderInterface;
 use App\Services\Gateways\PaydunyaGateway;
+use App\Services\Otp\EmailOtpService;
+use App\Services\Otp\OtpServiceInterface;
+use App\Services\Sms\FakeSmsDriver;
+use App\Services\Subscription\SubscriptionService;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {

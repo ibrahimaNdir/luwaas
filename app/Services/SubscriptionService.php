@@ -19,23 +19,17 @@ class SubscriptionService
      */
     public function calculatePrice(Proprietaire $proprietaire, Plan $plan): float
     {
-        // 1. Prix de base
-        $total = $plan->price_base_xof;
-
-        // 2. Récupérer les logements publiés et disponibles
-        $logements = $proprietaire->logements()
-            ->where('statut_publication', 'publie')
-            ->where('statut_occupe', 'disponible')
-            ->get();
-
-        // 3. Calculer le prix par bien avec les surcharges
-        foreach ($logements as $logement) {
-            $loyer = $logement->prix_loyer;
-            $surcharge = $this->configService->getSurchargeForLoyer($loyer);
-            
-            $total += ($plan->price_per_property_xof + $surcharge);
+        // Si un prix forfaitaire est défini, l'utiliser directement
+        if ($plan->price_xof !== null) {
+            return (float) $plan->price_xof;
         }
 
-        return $total;
+        // Sinon, calculer basé sur le prix de base et le nombre de biens
+        $nbBiens = $proprietaire->logements()
+            ->where('statut_publication', 'publie')
+            ->where('statut_occupe', 'disponible')
+            ->count();
+
+        return ($plan->price_base_xof ?? 0) + ($nbBiens * ($plan->price_per_property_xof ?? 0));
     }
 }

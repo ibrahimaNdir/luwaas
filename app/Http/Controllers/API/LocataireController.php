@@ -29,10 +29,10 @@ class LocataireController extends Controller
             ->get();
 
         return response()->json([
-            'message'    => 'Liste des locataires',
+            'message' => 'Liste des locataires',
             'locataires' => $locataires,
-            'total'      => $locataires->count(),
-            'limits'     => $proprietaire->planLimits(), // ✅ quotas pour le front
+            'total' => $locataires->count(),
+            'limits' => $proprietaire->planLimits(), // ✅ quotas pour le front
         ]);
     }
 
@@ -47,17 +47,17 @@ class LocataireController extends Controller
         // ✅ Feature-gating : vérifier la limite du plan
         if (! $proprietaire->canAddLocataire()) {
             return response()->json([
-                'message'     => "Vous avez atteint la limite de locataires de votre plan {$proprietaire->plan}.",
-                'code'        => 'LOCATAIRE_LIMIT_REACHED',
+                'message' => "Vous avez atteint la limite de locataires de votre plan {$proprietaire->plan}.",
+                'code' => 'LOCATAIRE_LIMIT_REACHED',
                 'upgrade_url' => url('/plans'),
-                'limits'      => $proprietaire->planLimits(),
+                'limits' => $proprietaire->planLimits(),
             ], 403);
         }
 
         $request->validate([
-            'prenom'    => 'required|string|max:255',
-            'nom'       => 'required|string|max:255',
-            'email'     => 'required|email|unique:users,email',
+            'prenom' => 'required|string|max:255',
+            'nom' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email',
             'telephone' => 'required|string|unique:users,telephone',
         ]);
 
@@ -66,24 +66,24 @@ class LocataireController extends Controller
 
             // Créer le compte User du locataire
             $user = User::create([
-                'prenom'    => $request->prenom,
-                'nom'       => $request->nom,
-                'email'     => $request->email,
+                'prenom' => $request->prenom,
+                'nom' => $request->nom,
+                'email' => $request->email,
                 'telephone' => $request->telephone,
-                'password'  => Hash::make($request->telephone), // mot de passe par défaut = téléphone
+                'password' => Hash::make($request->telephone), // mot de passe par défaut = téléphone
                 'user_type' => 'locataire',
             ]);
 
             // Créer le profil Locataire
             $locataire = Locataire::create([
-                'user_id'      => $user->id,
-                'locataire_id' => 'LOC-' . str_pad($user->id, 5, '0', STR_PAD_LEFT),
+                'user_id' => $user->id,
+                'locataire_id' => 'LOC-'.str_pad($user->id, 5, '0', STR_PAD_LEFT),
             ]);
 
             DB::commit();
 
             return response()->json([
-                'message'   => 'Locataire créé avec succès.',
+                'message' => 'Locataire créé avec succès.',
                 'locataire' => $locataire->load('user'),
             ], 201);
         } catch (\Exception $e) {
@@ -115,7 +115,7 @@ class LocataireController extends Controller
             ->findOrFail($id);
 
         return response()->json([
-            'message'   => 'Détails du locataire',
+            'message' => 'Détails du locataire',
             'locataire' => $locataire,
         ]);
     }
@@ -137,16 +137,16 @@ class LocataireController extends Controller
             ->findOrFail($id);
 
         $request->validate([
-            'prenom'    => 'sometimes|string|max:255',
-            'nom'       => 'sometimes|string|max:255',
-            'email'     => 'sometimes|email|unique:users,email,' . $locataire->user->id,
-            'telephone' => 'sometimes|string|unique:users,telephone,' . $locataire->user->id,
+            'prenom' => 'sometimes|string|max:255',
+            'nom' => 'sometimes|string|max:255',
+            'email' => 'sometimes|email|unique:users,email,'.$locataire->user->id,
+            'telephone' => 'sometimes|string|unique:users,telephone,'.$locataire->user->id,
         ]);
 
         $locataire->user->update($request->only(['prenom', 'nom', 'email', 'telephone']));
 
         return response()->json([
-            'message'   => 'Locataire mis à jour.',
+            'message' => 'Locataire mis à jour.',
             'locataire' => $locataire->load('user'),
         ]);
     }
@@ -174,7 +174,7 @@ class LocataireController extends Controller
         if ($bailActif) {
             return response()->json([
                 'message' => 'Impossible de supprimer un locataire avec un bail actif.',
-                'code'    => 'BAIL_ACTIF',
+                'code' => 'BAIL_ACTIF',
             ], 422);
         }
 

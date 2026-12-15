@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Plan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Illuminate\Support\Facades\Artisan;
 
 class PlanLimitsTest extends TestCase
 {
@@ -64,7 +65,6 @@ class PlanLimitsTest extends TestCase
             'subscription_status'  => 'active',
             'plan'                 => 'starter',
             'billing_cycle'        => 'monthly',
-            'trial_ends_at'        => null,
             'is_actif'             => true,
         ]);
 
@@ -184,20 +184,25 @@ class PlanLimitsTest extends TestCase
     /** @test */
     public function un_proprietaire_pro_expire_est_retrograde_vers_starter(): void
     {
-        ['token' => $token, 'proprietaire' => $prop] = $this->createProprietaireProExpired();
-        $propriete = $this->createPropriete($prop->id);
+        ['user' => $user, 'proprietaire' => $proprietaire, 'token' => $token] = $this->createProprietaireProExpired();
+        $propriete = $this->createPropriete($proprietaire->id);
 
-        // Après expiration du Pro, le propriétaire devrait être rétrogradé vers Starter
-        // Donc il devrait pouvoir publier jusqu'à 5 logements
+        // Trigger expiration logic to downgrade to Starter
+        Artisan::call('subscriptions:expire');
+        $proprietaire->refresh();
 
-        // Publication de 5 logements (doit réussir car retrogradé vers Starter)
+        // After expiration, the proprietor should be downgraded to Starter
+        $this->assertSame('starter', $proprietaire->plan);
+        $this->assertSame('active', $proprietaire->subscription_status);
+
+        // Publication of 5 logements (should succeed after downgrade to Starter)
         for ($i = 0; $i < 5; $i++) {
             $response = $this->withToken($token)
                 ->postJson("/api/proprietaire/proprietes/{$propriete->id}/logements", $this->createLogementPayload($propriete->id));
             $response->assertStatus(201);
         }
 
-        // Publication du 6ème logement (doit échouer car limite Starter)
+        // Publication of the 6th logement (should fail due to Starter limit)
         $response6 = $this->withToken($token)
             ->postJson("/api/proprietaire/proprietes/{$propriete->id}/logements", $this->createLogementPayload($propriete->id));
 

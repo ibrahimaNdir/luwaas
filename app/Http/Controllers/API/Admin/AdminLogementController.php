@@ -11,11 +11,11 @@ class AdminLogementController extends Controller
     public function index(Request $request)
     {
         $logements = Logement::with('propriete.proprietaire.user')
-            ->when($request->statut_publication, fn($q, $s) => $q->where('statut_publication', $s))
-            ->when($request->statut_occupe, fn($q, $s) => $q->where('statut_occupe', $s))
+            ->when($request->statut_publication, fn ($q, $s) => $q->where('statut_publication', $s))
+            ->when($request->statut_occupe, fn ($q, $s) => $q->where('statut_occupe', $s))
             ->when($request->search, function ($q, $search) {
                 $q->where('numero', 'like', "%{$search}%")
-                  ->orWhereHas('propriete', fn($p) => $p->where('nom', 'like', "%{$search}%"));
+                    ->orWhereHas('propriete', fn ($p) => $p->where('nom', 'like', "%{$search}%"));
             })
             ->orderByDesc('created_at')
             ->paginate($request->per_page ?? 15);

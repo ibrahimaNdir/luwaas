@@ -11,7 +11,7 @@ return [
     |           LUWAAS_COMMISSION_MIN=8000  → minimum 8 000 FCFA
     */
     'commission_rate' => (float) env('LUWAAS_COMMISSION_RATE', 0.06), // 6% par défaut
-    'commission_min'  => (int)   env('LUWAAS_COMMISSION_MIN',  6000), // 6 000 FCFA minimum
+    'commission_min' => (int) env('LUWAAS_COMMISSION_MIN', 6000), // 6 000 FCFA minimum
 
     /*
     |--------------------------------------------------------------------------
@@ -20,9 +20,31 @@ return [
     | Changer ici (ou dans .env) pour switcher d'agrégateur.
     | La liaison IoC dans AppServiceProvider fait le reste.
     |
-    | Valeurs possibles : paydunya | byctorys | cinetpay | ...
+    | Valeurs possibles : voir 'available_gateways' ci-dessous
     */
     'active_gateway' => env('PAYMENT_GATEWAY', 'paydunya'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Agrégateurs de paiement disponibles
+    |--------------------------------------------------------------------------
+    | Liste des gateways supportés par l'application. Pour ajouter un nouveau
+    | agrégateur :
+    |   1. Créer la classe dans app/Gateways/MonGateway.php
+    |   2. Implémenter App\Contracts\PaymentGatewayInterface
+    |   3. Ajouter le slug ici
+    |   4. (Optionnel) Ajouter la config dans config/services.php
+    |
+    | Aucune migration DB n'est nécessaire.
+    */
+    'available_gateways' => [
+        'paydunya',
+        'bictorys',
+        // Ajoute ici les agrégateurs à tester :
+        // 'cinetpay',
+        // 'wave',
+        // 'stripe',
+    ],
 
     /*
     |--------------------------------------------------------------------------

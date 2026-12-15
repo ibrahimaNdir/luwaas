@@ -33,6 +33,8 @@ class AdminFullFeaturesTest extends TestCase
     {
         parent::setUp();
 
+        $this->seed();
+
         $this->mock(NotificationService::class, function ($mock) {
             $mock->shouldReceive('sendToUser')->andReturn(true);
             $mock->shouldReceive('sendToMultipleUsers')->andReturn(1);
@@ -80,7 +82,6 @@ class AdminFullFeaturesTest extends TestCase
             'proprietaire_id'     => 'PROP-' . str_pad($user->id, 5, '0', STR_PAD_LEFT),
             'subscription_status' => 'free_trial',
             'plan'                => 'free',
-            'trial_ends_at'       => now()->addDays(15),
             'is_actif'            => true,
         ]);
     }

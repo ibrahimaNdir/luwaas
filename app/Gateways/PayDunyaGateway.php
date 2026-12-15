@@ -19,6 +19,7 @@ class PayDunyaGateway implements PaymentGatewayInterface
     private function baseUrl(): string
     {
         $mode = config('services.paydunya.mode', 'test');
+
         return $mode === 'live'
             ? 'https://app.paydunya.com/api/v1'
             : 'https://app.paydunya.com/sandbox-api/v1';
@@ -27,10 +28,10 @@ class PayDunyaGateway implements PaymentGatewayInterface
     private function headers(): array
     {
         return [
-            'PAYDUNYA-MASTER-KEY'  => config('services.paydunya.master_key'),
+            'PAYDUNYA-MASTER-KEY' => config('services.paydunya.master_key'),
             'PAYDUNYA-PRIVATE-KEY' => config('services.paydunya.private_key'),
-            'PAYDUNYA-TOKEN'       => config('services.paydunya.token'),
-            'Content-Type'         => 'application/json',
+            'PAYDUNYA-TOKEN' => config('services.paydunya.token'),
+            'Content-Type' => 'application/json',
         ];
     }
 
@@ -44,45 +45,45 @@ class PayDunyaGateway implements PaymentGatewayInterface
     public function initiateCheckout(Transaction $transaction, array $options): array
     {
         $response = Http::withHeaders($this->headers())
-            ->post($this->baseUrl() . '/checkout-invoice/create', [
+            ->post($this->baseUrl().'/checkout-invoice/create', [
                 'invoice' => [
                     'total_amount' => (int) $transaction->montant,
-                    'description'  => $options['description'] ?? 'Paiement Luwaas',
+                    'description' => $options['description'] ?? 'Paiement Luwaas',
                 ],
                 'store' => [
-                    'name'    => config('app.name', 'Luwaas'),
+                    'name' => config('app.name', 'Luwaas'),
                     'tagline' => $options['store_tagline'] ?? 'Gestion locative',
                 ],
                 'actions' => [
-                    'cancel_url'   => $options['cancel_url']   ?? config('app.url') . '/paiement/annule',
-                    'return_url'   => $options['return_url']   ?? config('app.url') . '/paiement/succes',
-                    'callback_url' => $options['callback_url'] ?? config('app.url') . '/api/webhook/paydunya',
+                    'cancel_url' => $options['cancel_url'] ?? config('app.url').'/paiement/annule',
+                    'return_url' => $options['return_url'] ?? config('app.url').'/paiement/succes',
+                    'callback_url' => $options['callback_url'] ?? config('app.url').'/api/webhook/paydunya',
                 ],
                 'custom_data' => $options['custom_data'] ?? [],
             ]);
 
-        if (!$response->successful() || ($response['response_code'] ?? null) !== '00') {
+        if (! $response->successful() || ($response['response_code'] ?? null) !== '00') {
             Log::error('PayDunya initiateCheckout failed', [
                 'transaction_id' => $transaction->id,
-                'response'       => $response->json(),
+                'response' => $response->json(),
             ]);
-            throw new \Exception('Erreur PayDunya : ' . ($response['response_text'] ?? 'Inconnue'));
+            throw new \Exception('Erreur PayDunya : '.($response['response_text'] ?? 'Inconnue'));
         }
 
-        $token      = $response->json('token');
+        $token = $response->json('token');
         $paymentUrl = $response->json('response_text');
 
         $transaction->update(['gateway_token' => $token]);
 
         Log::info('PayDunya checkout créé', [
             'transaction_id' => $transaction->id,
-            'token'          => $token,
+            'token' => $token,
         ]);
 
         return [
-            'token'       => $token,
+            'token' => $token,
             'payment_url' => $paymentUrl,
-            'raw'         => $response->json(),
+            'raw' => $response->json(),
         ];
     }
 
@@ -92,18 +93,18 @@ class PayDunyaGateway implements PaymentGatewayInterface
     public function directPayout(string $recipient, float $amount): array
     {
         $response = Http::withHeaders($this->headers())
-            ->post($this->baseUrl() . '/direct-pay/credit-account', [
+            ->post($this->baseUrl().'/direct-pay/credit-account', [
                 'account_alias' => $recipient,
-                'amount'        => (int) $amount,
+                'amount' => (int) $amount,
             ]);
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             $errorMessage = $response['response_text'] ?? 'Erreur inconnue';
             Log::error("PayDunya directPayout failed pour {$recipient}", [
-                'montant'  => $amount,
+                'montant' => $amount,
                 'response' => $response->json(),
             ]);
-            throw new \Exception('Échec reversement bailleur : ' . $errorMessage);
+            throw new \Exception('Échec reversement bailleur : '.$errorMessage);
         }
 
         Log::info("PayDunya PER réussi vers {$recipient}", ['montant' => $amount]);
@@ -118,14 +119,15 @@ class PayDunyaGateway implements PaymentGatewayInterface
     {
         $masterKey = config('services.paydunya.master_key');
 
-        if (!$masterKey) {
+        if (! $masterKey) {
             Log::error('PayDunya master key missing in configuration');
+
             return false;
         }
 
         $expectedHash = hash('sha512', $masterKey);
 
-        $headerHash  = $request->header('PAYDUNYA-MASTER-KEY');
+        $headerHash = $request->header('PAYDUNYA-MASTER-KEY');
         $payloadHash = $request->input('data.hash');
 
         if ($headerHash && hash_equals($expectedHash, $headerHash)) {
@@ -156,9 +158,9 @@ class PayDunyaGateway implements PaymentGatewayInterface
         $status = match (strtolower($rawStatus)) {
             'completed' => 'completed',
             'cancelled' => 'cancelled',
-            'failed'    => 'failed',
-            'pending'   => 'pending',
-            default     => $rawStatus,
+            'failed' => 'failed',
+            'pending' => 'pending',
+            default => $rawStatus,
         };
 
         $amount = (float) (
@@ -173,9 +175,9 @@ class PayDunyaGateway implements PaymentGatewayInterface
             ?? $token;
 
         return [
-            'token'           => $token,
-            'status'          => $status,
-            'amount'          => $amount,
+            'token' => $token,
+            'status' => $status,
+            'amount' => $amount,
             'transaction_ref' => $transactionRef,
         ];
     }
@@ -189,7 +191,7 @@ class PayDunyaGateway implements PaymentGatewayInterface
             ->whereDate('valid_from', '<=', today())
             ->where(function ($q) {
                 $q->whereNull('valid_to')
-                  ->orWhereDate('valid_to', '>=', today());
+                    ->orWhereDate('valid_to', '>=', today());
             })
             ->orderByDesc('valid_from')
             ->value('rate_percent');

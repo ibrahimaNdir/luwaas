@@ -14,7 +14,7 @@ class CheckSubscription
         if (! $user) {
             return response()->json([
                 'message' => 'Non authentifié.',
-                'code'    => 'UNAUTHENTICATED',
+                'code' => 'UNAUTHENTICATED',
             ], 401);
         }
 
@@ -29,7 +29,7 @@ class CheckSubscription
         if (! $proprietaire) {
             return response()->json([
                 'message' => 'Profil propriétaire introuvable.',
-                'code'    => 'UNAUTHORIZED',
+                'code' => 'UNAUTHORIZED',
             ], 401);
         }
 

@@ -11,7 +11,7 @@ class AdminDemandeController extends Controller
     public function index(Request $request)
     {
         $demandes = Demande::with(['locataire.user', 'logement.propriete'])
-            ->when($request->status, fn($q, $s) => $q->where('status', $s))
+            ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->orderByDesc('date_demande')
             ->paginate($request->per_page ?? 15);
 

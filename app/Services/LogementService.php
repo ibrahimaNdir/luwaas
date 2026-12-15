@@ -4,8 +4,9 @@ namespace App\Services;
 
 use App\Models\Bail;
 use App\Models\Logement;
+use App\Models\PhotoLogement;
 use App\Models\Propriete;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Log;
 
 class LogementService
 {
@@ -15,7 +16,7 @@ class LogementService
 
     public function index(int $proprietaireId)
     {
-        return Logement::whereHas('propriete', fn($q) => $q->where('proprietaire_id', $proprietaireId))
+        return Logement::whereHas('propriete', fn ($q) => $q->where('proprietaire_id', $proprietaireId))
             ->with(['propriete', 'photos'])
             ->get();
     }
@@ -26,12 +27,16 @@ class LogementService
             ->where('proprietaire_id', $proprietaireId)
             ->first();
 
-        if (!$propriete) return null;
+        if (! $propriete) {
+            return null;
+        }
 
-        return Logement::create($data);
+        Log::debug('LogementService->store: data='.json_encode($data).', proprietaireId='.$proprietaireId);
+        $logement = Logement::create($data);
+        Log::debug('LogementService->store: created logement id='.($logement ? $logement->id : 'null').', statut_publication='.($logement ? $logement->statut_publication : 'null').', statut_occupe='.($logement ? $logement->statut_occupe : 'null'));
+
+        return $logement;
     }
-
-
 
     public function destroy(
         int $proprieteId,
@@ -40,13 +45,13 @@ class LogementService
     ): array {
         $logement = Logement::whereHas(
             'propriete',
-            fn($q) => $q->where('proprietaire_id', $ownerId)
+            fn ($q) => $q->where('proprietaire_id', $ownerId)
         )
             ->where('propriete_id', $proprieteId)
             ->where('id', $id)
             ->first();
 
-        if (!$logement) {
+        if (! $logement) {
             return [
                 'error' => 'Logement non trouvé ou non autorisé.',
                 'status' => 404,
@@ -60,26 +65,16 @@ class LogementService
             ];
         }
 
-        $logement->delete();
+        $logement->forceDelete();
 
         return [
             'success' => true,
         ];
     }
 
-
-
-
-
-
-
     // ═══════════════════════════════════════════
     // MISE À JOUR
     // ═══════════════════════════════════════════
-
-
-
-
 
     public function updateInfos(
         int $proprieteId,
@@ -89,13 +84,13 @@ class LogementService
     ): array {
         $logement = Logement::whereHas(
             'propriete',
-            fn($q) => $q->where('proprietaire_id', $proprietaireId)
+            fn ($q) => $q->where('proprietaire_id', $proprietaireId)
         )
             ->where('propriete_id', $proprieteId)
             ->where('id', $id)
             ->first();
 
-        if (!$logement) {
+        if (! $logement) {
             return [
                 'error' => 'Logement non trouvé ou non autorisé.',
                 'status' => 404,
@@ -117,21 +112,19 @@ class LogementService
         ];
     }
 
-
-
-
-
-
     public function updateStatus(int $proprieteId, int $id, string $statut, int $ownerId): ?Logement
     {
         $logement = Logement::where('propriete_id', $proprieteId)
-            ->whereHas('propriete', fn($q) => $q->where('proprietaire_id', $ownerId))
+            ->whereHas('propriete', fn ($q) => $q->where('proprietaire_id', $ownerId))
             ->where('id', $id)
             ->first();
 
-        if (!$logement) return null;
+        if (! $logement) {
+            return null;
+        }
 
         $logement->update(['statut_publication' => $statut]);
+
         return $logement;
     }
 
@@ -142,20 +135,22 @@ class LogementService
     public function addPhotos(int $logementId, array $files): array
     {
         $logement = Logement::find($logementId);
-        if (! $logement) return [];
+        if (! $logement) {
+            return [];
+        }
 
-        $photos       = [];
+        $photos = [];
         $isFirstPhoto = $logement->photos()->count() === 0;
         $currentCount = $logement->photos()->count();
 
         foreach ($files as $index => $file) {
             $path = $file->store("logements/{$logementId}/photos", 'public');
 
-            $photo = \App\Models\PhotoLogement::create([
+            $photo = PhotoLogement::create([
                 'logement_id' => $logementId,
-                'url'         => $path,
-                'principale'  => $isFirstPhoto && $index === 0,
-                'ordre'       => $currentCount + $index + 1,
+                'url' => $path,
+                'principale' => $isFirstPhoto && $index === 0,
+                'ordre' => $currentCount + $index + 1,
             ]);
 
             $photos[] = $photo;
@@ -182,7 +177,7 @@ class LogementService
 
     public function getPublishedLogementsByProprietaire(int $proprietaireId)
     {
-        return Logement::whereHas('propriete', fn($q) => $q->where('proprietaire_id', $proprietaireId))
+        return Logement::whereHas('propriete', fn ($q) => $q->where('proprietaire_id', $proprietaireId))
             ->where('statut_publication', 'publie')
             ->with(['propriete', 'photos'])
             ->get();
@@ -199,10 +194,9 @@ class LogementService
             ->values();
     }
 
-
     public function showForProprietaire(int $ownerId, int $logementId): ?Logement
     {
-        return Logement::whereHas('propriete', fn($q) => $q->where('proprietaire_id', $ownerId))
+        return Logement::whereHas('propriete', fn ($q) => $q->where('proprietaire_id', $ownerId))
             ->where('id', $logementId)
             ->with(['propriete', 'photos'])
             ->first();
@@ -210,12 +204,12 @@ class LogementService
 
     public function showForProprietaireByPropriete(int $ownerId, int $proprieteId, int $logementId): ?Logement
     {
-        return Logement::whereHas('propriete', fn($q) => $q->where('proprietaire_id', $ownerId))
+        return Logement::whereHas('propriete', fn ($q) => $q->where('proprietaire_id', $ownerId))
             ->where('propriete_id', $proprieteId)
             ->where('id', $logementId)
             ->with(['propriete', 'photos'])
             ->first();
-    } 
+    }
 
     // Dans LogementService.php, ajoute :
 
@@ -319,9 +313,10 @@ class LogementService
             ->with(['propriete', 'photos'])
             ->get();
     }
+
     public function getAllLogementsByProprietaire(int $proprietaireId)
     {
-        return Logement::whereHas('propriete', fn($q) => $q->where('proprietaire_id', $proprietaireId))
+        return Logement::whereHas('propriete', fn ($q) => $q->where('proprietaire_id', $proprietaireId))
             ->with(['propriete', 'photos'])
             ->get();
     }

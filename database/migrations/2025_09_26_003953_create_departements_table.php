@@ -17,6 +17,7 @@ return new class extends Migration
                 ->constrained('regions')
                 ->onDelete('cascade');
             $table->string('nom');
+            $table->string('code')->nullable(); // ex: DK01
             $table->timestamps();
             $table->unique(['region_id', 'nom']);
         });

@@ -11,7 +11,7 @@ class AdminBailController extends Controller
     public function index(Request $request)
     {
         $baux = Bail::with(['locataire.user', 'logement.propriete'])
-            ->when($request->statut, fn($q, $s) => $q->where('statut', $s))
+            ->when($request->statut, fn ($q, $s) => $q->where('statut', $s))
             ->orderByDesc('created_at')
             ->paginate($request->per_page ?? 15);
 

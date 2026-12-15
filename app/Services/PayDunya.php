@@ -16,10 +16,10 @@ class PayDunya
     private function headers(): array
     {
         return [
-            'PAYDUNYA-MASTER-KEY'  => config('services.paydunya.master_key'),
+            'PAYDUNYA-MASTER-KEY' => config('services.paydunya.master_key'),
             'PAYDUNYA-PRIVATE-KEY' => config('services.paydunya.private_key'),
-            'PAYDUNYA-TOKEN'       => config('services.paydunya.token'),
-            'Content-Type'         => 'application/json',
+            'PAYDUNYA-TOKEN' => config('services.paydunya.token'),
+            'Content-Type' => 'application/json',
         ];
     }
 
@@ -27,17 +27,18 @@ class PayDunya
     {
         $self = new static;
         $response = Http::withHeaders($self->headers())
-            ->get($self->baseUrl() . '/get_balance');
+            ->get($self->baseUrl().'/get_balance');
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             Log::error('PayDunya getBalance failed', [
                 'status' => $response->status(),
-                'body'   => $response->body(),
+                'body' => $response->body(),
             ]);
-            throw new \Exception('Erreur PayDunya getBalance : ' . $response->body());
+            throw new \Exception('Erreur PayDunya getBalance : '.$response->body());
         }
 
         $data = $response->json();
+
         return (int) ($data['Balance SN'] ?? $data['balance'] ?? 0);
     }
 
@@ -46,21 +47,21 @@ class PayDunya
         $self = new static;
         $payload = [
             'account_alias' => $numero,
-            'amount'        => (int) $montant,
-            'callback_url'  => config('app.url') . '/callback',
+            'amount' => (int) $montant,
+            'callback_url' => config('app.url').'/callback',
         ];
 
         $response = Http::withHeaders($self->headers())
-            ->post($self->baseUrl() . '/direct-pay/credit-account', $payload);
+            ->post($self->baseUrl().'/direct-pay/credit-account', $payload);
 
-        if (!$response->successful()) {
+        if (! $response->successful()) {
             Log::error('PayDunya directPayout failed', [
-                'numero'  => $numero,
+                'numero' => $numero,
                 'montant' => $montant,
-                'status'  => $response->status(),
-                'body'    => $response->body(),
+                'status' => $response->status(),
+                'body' => $response->body(),
             ]);
-            throw new \Exception('Échec PayDunya directPayout : ' . $response->body());
+            throw new \Exception('Échec PayDunya directPayout : '.$response->body());
         }
 
         return $response->json();

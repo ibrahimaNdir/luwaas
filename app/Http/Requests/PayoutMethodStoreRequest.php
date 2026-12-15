@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,13 +19,13 @@ class PayoutMethodStoreRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
             'payout_channel' => ['required', 'string', Rule::in(config('luwaas.payout_channels', []))],
-            'payout_phone'   => ['required', 'string', 'regex:/^\+?[1-9]\d{1,14}$/'],
+            'payout_phone' => ['required', 'string', 'regex:/^\+?[1-9]\d{1,14}$/'],
         ];
     }
 

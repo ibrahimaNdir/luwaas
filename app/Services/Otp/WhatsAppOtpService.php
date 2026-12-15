@@ -1,4 +1,5 @@
 <?php
+
 // app/Services/Otp/WhatsAppOtpService.php
 
 namespace App\Services\Otp;
@@ -9,14 +10,16 @@ use Illuminate\Support\Facades\Log;
 class WhatsAppOtpService
 {
     private string $token;
+
     private string $phoneNumberId;
+
     private string $templateName;
 
     public function __construct()
     {
-        $this->token         = config('services.whatsapp.token');
+        $this->token = config('services.whatsapp.token');
         $this->phoneNumberId = config('services.whatsapp.phone_number_id');
-        $this->templateName  = config('services.whatsapp.otp_template');
+        $this->templateName = config('services.whatsapp.otp_template');
     }
 
     // Génère un code OTP à 6 chiffres
@@ -33,26 +36,27 @@ class WhatsAppOtpService
         $response = Http::withToken($this->token)
             ->post("https://graph.facebook.com/v19.0/{$this->phoneNumberId}/messages", [
                 'messaging_product' => 'whatsapp',
-                'to'                => $phone,
-                'type'              => 'template',
-                'template'          => [
-                    'name'       => $this->templateName,
-                    'language'   => ['code' => 'fr'],
+                'to' => $phone,
+                'type' => 'template',
+                'template' => [
+                    'name' => $this->templateName,
+                    'language' => ['code' => 'fr'],
                     'components' => [[
-                        'type'       => 'body',
+                        'type' => 'body',
                         'parameters' => [[
                             'type' => 'text',
-                            'text' => $otp
-                        ]]
-                    ]]
-                ]
+                            'text' => $otp,
+                        ]],
+                    ]],
+                ],
             ]);
 
         if ($response->failed()) {
             Log::error('WhatsApp OTP échoué', [
-                'phone'    => $phone,
-                'response' => $response->json()
+                'phone' => $phone,
+                'response' => $response->json(),
             ]);
+
             return false;
         }
 
@@ -65,11 +69,11 @@ class WhatsAppOtpService
         $phone = preg_replace('/[\s\-]/', '', $phone);
 
         if (str_starts_with($phone, '0')) {
-            return '+221' . substr($phone, 1);
+            return '+221'.substr($phone, 1);
         }
 
-        if (!str_starts_with($phone, '+')) {
-            return '+221' . $phone;
+        if (! str_starts_with($phone, '+')) {
+            return '+221'.$phone;
         }
 
         return $phone;

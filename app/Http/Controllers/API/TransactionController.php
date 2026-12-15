@@ -18,10 +18,10 @@ class TransactionController extends Controller
     public function statutAbonnement(Request $request)
     {
         $proprietaire = $request->user()->proprietaire ?? null;
-        abort_if(!$proprietaire, 403, 'Non autorisé.');
+        abort_if(! $proprietaire, 403, 'Non autorisé.');
 
         return response()->json([
-            'message'      => 'Statut de l\'abonnement',
+            'message' => 'Statut de l\'abonnement',
             'subscription' => $this->transactionService->statutAbonnement($proprietaire),
         ]);
     }
@@ -38,7 +38,7 @@ class TransactionController extends Controller
 
         return response()->json([
             'transactions' => $transactions->map(
-                fn($t) => $this->transactionService->formatPourListe($t)
+                fn ($t) => $this->transactionService->formatPourListe($t)
             ),
         ]);
     }
@@ -50,13 +50,13 @@ class TransactionController extends Controller
     public function indexProprietaire(Request $request)
     {
         $proprietaireId = $request->user()->proprietaire->id ?? null;
-        abort_if(!$proprietaireId, 403, 'Non autorisé.');
+        abort_if(! $proprietaireId, 403, 'Non autorisé.');
 
         $transactions = $this->transactionService->getTransactionsProprietaire($proprietaireId);
 
         return response()->json([
             'transactions' => $transactions->map(
-                fn($t) => $this->transactionService->formatPourListe($t)
+                fn ($t) => $this->transactionService->formatPourListe($t)
             ),
         ]);
     }
@@ -69,7 +69,7 @@ class TransactionController extends Controller
     {
         $transaction = $this->trouverTransactionAuthorisee($request->user(), $id);
 
-        abort_if(!$transaction, 404, 'Transaction introuvable.');
+        abort_if(! $transaction, 404, 'Transaction introuvable.');
 
         return response()->json($this->transactionService->formatPourDetail($transaction));
     }
@@ -82,13 +82,13 @@ class TransactionController extends Controller
     {
         $transaction = $this->trouverTransactionAuthorisee($request->user(), $id);
 
-        abort_if(!$transaction, 404, 'Transaction introuvable.');
+        abort_if(! $transaction, 404, 'Transaction introuvable.');
 
         $data = [
-            'transaction_id'   => $transaction->id,
-            'type'             => $transaction->type,
-            'statut'           => $transaction->statut,
-            'reference'        => $transaction->reference,
+            'transaction_id' => $transaction->id,
+            'type' => $transaction->type,
+            'statut' => $transaction->statut,
+            'reference' => $transaction->reference,
             'date_transaction' => $transaction->date_transaction,
         ];
 
@@ -109,12 +109,12 @@ class TransactionController extends Controller
 
     public function indexAdmin(Request $request)
     {
-        $filtres      = $request->only(['type', 'statut', 'mode_paiement']);
+        $filtres = $request->only(['type', 'statut', 'mode_paiement']);
         $transactions = $this->transactionService->getAllTransactions($filtres);
 
         return response()->json([
             'transactions' => $transactions->map(
-                fn($t) => $this->transactionService->formatPourListe($t)
+                fn ($t) => $this->transactionService->formatPourListe($t)
             ),
             'total' => $transactions->count(),
         ]);
@@ -129,7 +129,7 @@ class TransactionController extends Controller
         if ($user->locataire) {
             return Transaction::where('id', $id)
                 ->where('type', 'rent_payment')   // ✅
-                ->whereHas('paiement', fn($q) => $q->where('locataire_id', $user->locataire->id))
+                ->whereHas('paiement', fn ($q) => $q->where('locataire_id', $user->locataire->id))
                 ->with('paiement.bail')
                 ->first();
         }
@@ -137,7 +137,7 @@ class TransactionController extends Controller
         if ($user->proprietaire) {
             return Transaction::where('id', $id)
                 ->where('type', 'subscription_payment')  // ✅
-                ->whereHas('subscription', fn($q) => $q->where('proprietaire_id', $user->proprietaire->id))
+                ->whereHas('subscription', fn ($q) => $q->where('proprietaire_id', $user->proprietaire->id))
                 ->with('subscription.plan')
                 ->first();
         }
@@ -148,7 +148,8 @@ class TransactionController extends Controller
     private function locataireId(Request $request): int
     {
         $id = $request->user()->locataire->id ?? null;
-        abort_if(!$id, 403, 'Non autorisé.');
+        abort_if(! $id, 403, 'Non autorisé.');
+
         return $id;
     }
 }

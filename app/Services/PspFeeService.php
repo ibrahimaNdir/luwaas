@@ -27,12 +27,13 @@ class PspFeeService
     /**
      * Récupère le taux PSP applicable pour une combinaison donnée.
      *
-     * @param string $gateway     Identifier du gateway (paydunya, bictorys, etc.)
-     * @param string $operator    Identifier de l'opérateur (wave, orange_money, etc.)
-     * @param string $operationType Type d'opération (payin ou payout)
-     * @param string $date        Date de l'opération (format Y-m-d ou objet DateTime)
-     * @return array              Taux PSP contenant 'rate_percent' et 'fixed_fee'
-     * @throws \Exception         Si aucun taux correspondant n'est trouvé
+     * @param  string  $gateway  Identifier du gateway (paydunya, bictorys, etc.)
+     * @param  string  $operator  Identifier de l'opérateur (wave, orange_money, etc.)
+     * @param  string  $operationType  Type d'opération (payin ou payout)
+     * @param  string  $date  Date de l'opération (format Y-m-d ou objet DateTime)
+     * @return array Taux PSP contenant 'rate_percent' et 'fixed_fee'
+     *
+     * @throws \Exception Si aucun taux correspondant n'est trouvé
      */
     public function getPspRate(string $gateway, string $operator, string $operationType, $date): array
     {
@@ -53,7 +54,7 @@ class PspFeeService
             ->orderByDesc('valid_from') // Prendre le taux le plus récent en cas de multiples correspondances
             ->first(['rate_percent', 'fixed_fee']);
 
-        if (!$rate) {
+        if (! $rate) {
             // Journaliser l'absence de configuration comme requis
             Log::error("Aucun taux PSP trouvé pour la combinaison: gateway={$gateway}, operator={$operator}, operation_type={$operationType}, date={$date}");
 
@@ -63,16 +64,16 @@ class PspFeeService
 
         return [
             'rate_percent' => (float) $rate->rate_percent,
-            'fixed_fee' => (float) $rate->fixed_fee
+            'fixed_fee' => (float) $rate->fixed_fee,
         ];
     }
 
     /**
      * Calcule les frais PSP attendus basée sur un montant et un taux.
      *
-     * @param float $amount   Montant de la transaction
-     * @param array $rateData  Taux PSP contenant 'rate_percent' et 'fixed_fee'
-     * @return float          Frais PSP attendus
+     * @param  float  $amount  Montant de la transaction
+     * @param  array  $rateData  Taux PSP contenant 'rate_percent' et 'fixed_fee'
+     * @return float Frais PSP attendus
      */
     public function calculateExpectedPspFee(float $amount, array $rateData): float
     {
@@ -85,8 +86,8 @@ class PspFeeService
     /**
      * Détermine le statut des frais PSP en fonction de la disponibilité du frais réel.
      *
-     * @param float|null $actualFee Frais PSP réellement facturés (peut être null)
-     * @return string               Statut: 'actual', 'expected', ou 'estimated'
+     * @param  float|null  $actualFee  Frais PSP réellement facturés (peut être null)
+     * @return string Statut: 'actual', 'expected', ou 'estimated'
      */
     public function determinePspFeeStatus(?float $actualFee): string
     {
@@ -103,11 +104,11 @@ class PspFeeService
     /**
      * Calcule le montant net à verser au propriétaire après déduction des frais
      *
-     * @param float $grossAmount     Montant brut collecté (loyers du propriétaire)
-     * @param string $gateway        Gateway utilisé pour le paiement entrant (ex: paydunya)
-     * @param string $payoutMethod   Canal de versement prévu (ex: bank_transfer, orange_money)
-     * @param string $date           Date de référence pour les taux historiques
-     * @return array                 Détail du calcul
+     * @param  float  $grossAmount  Montant brut collecté (loyers du propriétaire)
+     * @param  string  $gateway  Gateway utilisé pour le paiement entrant (ex: paydunya)
+     * @param  string  $payoutMethod  Canal de versement prévu (ex: bank_transfer, orange_money)
+     * @param  string  $date  Date de référence pour les taux historiques
+     * @return array Détail du calcul
      */
     public function calculateNetPayoutAmount(float $grossAmount, string $gateway, string $payoutMethod, $date): array
     {
@@ -138,7 +139,7 @@ class PspFeeService
                 'payin_gateway' => $gateway,
                 'payout_method' => $payoutMethod,
                 'date_reference' => $date,
-            ]
+            ],
         ];
     }
 }

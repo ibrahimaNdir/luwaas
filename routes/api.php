@@ -1,33 +1,34 @@
 <?php
 
+use App\Http\Controllers\API\Admin\AdminBailController;
+use App\Http\Controllers\API\Admin\AdminController;
+use App\Http\Controllers\API\Admin\AdminDemandeController;
+use App\Http\Controllers\API\Admin\AdminLocataireController;
+use App\Http\Controllers\API\Admin\AdminLogementController;
+use App\Http\Controllers\API\Admin\AdminPaymentController;
+use App\Http\Controllers\API\Admin\AdminPropertyController;
+use App\Http\Controllers\API\Admin\AdminProprietaireController;
+use App\Http\Controllers\API\Admin\AdminSubscriptionController;
+use App\Http\Controllers\API\Admin\AdminTicketController;
+use App\Http\Controllers\API\Admin\AdminTransactionController;
+use App\Http\Controllers\API\Admin\AdminUserController;
+use App\Http\Controllers\API\AdminDashboardController;
 use App\Http\Controllers\API\AuthController;
 use App\Http\Controllers\API\BailController;
 use App\Http\Controllers\API\DemandeController;
-use App\Http\Controllers\API\ProprietaireDashboardController;
 use App\Http\Controllers\API\GeoController;
+use App\Http\Controllers\API\LocataireController;
+use App\Http\Controllers\API\LocataireDashboardController;
 use App\Http\Controllers\API\LogementController;
 use App\Http\Controllers\API\PaymentController;
+use App\Http\Controllers\API\PayoutController;
+use App\Http\Controllers\API\PayoutMethodController;
 use App\Http\Controllers\API\PropertyController;
+use App\Http\Controllers\API\ProprietaireDashboardController; // Added
+use App\Http\Controllers\API\ProprietaireReportController;
+use App\Http\Controllers\API\TicketController;
 use App\Http\Controllers\API\TransactionController;
 use App\Http\Controllers\API\WebhookController;
-use App\Http\Controllers\API\Admin\AdminController;
-use App\Http\Controllers\API\Admin\AdminProprietaireController;
-use App\Http\Controllers\API\Admin\AdminTransactionController;
-use App\Http\Controllers\API\Admin\AdminSubscriptionController;
-use App\Http\Controllers\API\LocataireDashboardController;
-use App\Http\Controllers\API\Admin\AdminLogementController;
-use App\Http\Controllers\API\Admin\AdminPropertyController;
-use App\Http\Controllers\API\Admin\AdminBailController;
-use App\Http\Controllers\API\Admin\AdminDemandeController;
-use App\Http\Controllers\API\Admin\AdminUserController;
-use App\Http\Controllers\API\Admin\AdminPaymentController;
-use App\Http\Controllers\API\Admin\AdminTicketController;
-use App\Http\Controllers\API\Admin\AdminLocataireController;
-use App\Http\Controllers\API\TicketController;
-
-use App\Http\Controllers\API\PayoutController; // Added
-use App\Http\Controllers\API\PayoutMethodController;
-
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
@@ -42,12 +43,14 @@ Route::get('/logements/search', [LogementController::class, 'searchzone']);
 Route::get('/logements', [LogementController::class, 'indexPublic']);
 Route::get('/logements/{id}', [LogementController::class, 'showPublic']);
 
-Route::controller(AuthController::class)->group(function () {
-    Route::post('/register', 'register');
-    Route::post('/login', 'login');
-    Route::post('/verify-otp', 'verifyOtp');
-    Route::post('/resend-otp', 'resendOtp');
-});
+Route::controller(AuthController::class)
+    ->prefix('auth')
+    ->group(function () {
+        Route::post('/register', 'register');
+        Route::post('/login', 'login');
+        Route::post('/verify-otp', 'verifyOtp');
+        Route::post('/resend-otp', 'resendOtp');
+    });
 
 // ============================================
 // 🌐 WEBHOOKS (SANS AUTH — PayDunya appelle sans token)
@@ -61,7 +64,7 @@ Route::post('/webhook/bictorys', [WebhookController::class, 'handle']);
 // ============================================
 
 Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/user', fn(Request $request) => $request->user());
+    Route::get('/user', fn (Request $request) => $request->user());
     Route::post('/logout', [AuthController::class, 'logout']);
 
     // Plans (visible par tout utilisateur authentifié)
@@ -110,7 +113,13 @@ Route::middleware(['auth:sanctum', 'admin'])
         Route::get('/paiements', [AdminPaymentController::class, 'index']);
 
         Route::get('/users', [AdminUserController::class, 'index']);
+        Route::get('/users/online', [AdminUserController::class, 'online']);
         Route::get('/users/{id}', [AdminUserController::class, 'show']);
+        Route::post('/users/{userId}/impersonate', [AdminUserController::class, 'impersonate']);
+        Route::post('/notifications/broadcast', [AdminUserController::class, 'sendBroadcastNotification']);
+        Route::get('/test-route', function () {
+            return response()->json(['test' => 'ok']);
+        });
 
         Route::get('/proprietaires', [AdminProprietaireController::class, 'index']);
         Route::get('/proprietaires/{id}', [AdminProprietaireController::class, 'show']);
@@ -120,9 +129,14 @@ Route::middleware(['auth:sanctum', 'admin'])
         Route::get('/transactions', [AdminTransactionController::class, 'index']);
         Route::get('/transactions/summary', [AdminTransactionController::class, 'summary']);
         Route::get('/transactions/{id}', [AdminTransactionController::class, 'show']);
+        Route::get('/export/users', [AdminUserController::class, 'exportUsers']);
+        Route::get('/export/transactions', [AdminTransactionController::class, 'exportTransactions']);
 
         Route::get('/subscriptions', [AdminSubscriptionController::class, 'index']);
         Route::get('/plans', [AdminSubscriptionController::class, 'plans']);
+        Route::post('/plans', [AdminSubscriptionController::class, 'store']);
+        Route::put('/plans/{id}', [AdminSubscriptionController::class, 'update']);
+        Route::patch('/plans/{id}/toggle', [AdminSubscriptionController::class, 'toggle']);
         Route::patch('/subscriptions/{proprietaireId}/change-plan', [AdminSubscriptionController::class, 'changePlan']);
         Route::patch('/subscriptions/{proprietaireId}/cancel', [AdminSubscriptionController::class, 'cancel']);
 
@@ -130,7 +144,7 @@ Route::middleware(['auth:sanctum', 'admin'])
         Route::get('/tickets/stats', [AdminTicketController::class, 'stats']);
         Route::get('/tickets', [AdminTicketController::class, 'index']);
         Route::get('/tickets/{id}', [AdminTicketController::class, 'show']);
-        Route::post('/tickets/{id}/repondre', [AdminTicketController::class, 'repondre']);
+        Route::patch('/tickets/{id}/repondre', [AdminTicketController::class, 'repondre']);
         Route::patch('/tickets/{id}/fermer', [AdminTicketController::class, 'fermer']);
         // LOCATAIRE SUSPEND / ACTIVATE
         Route::patch('/locataires/{id}/suspend', [AdminLocataireController::class, 'suspend']);
@@ -143,11 +157,11 @@ Route::middleware(['auth:sanctum', 'admin'])
 
 // Sans subscribed → gestion abonnement (le bailleur doit pouvoir payer même sans abonnement)
 Route::middleware(['auth:sanctum', 'proprietaire'])->group(function () {
-    Route::get('/abonnements/statut',      [TransactionController::class, 'statutAbonnement']);
-    Route::post('/abonnements/initier',    [PaymentController::class, 'initierAbonnement']);
-    Route::post('/abonnements/annuler',    [PaymentController::class, 'annulerAbonnement']);
+    Route::get('/abonnements/statut', [TransactionController::class, 'statutAbonnement']);
+    Route::post('/abonnements/initier', [PaymentController::class, 'initierAbonnement']);
+    Route::post('/abonnements/annuler', [PaymentController::class, 'annulerAbonnement']);
     Route::post('/abonnements/renouveler', [PaymentController::class, 'renouvelerAbonnement']);
-    //Route::get('/abonnements/historique',  [TransactionController::class, 'indexProprietaire']);
+    // Route::get('/abonnements/historique',  [TransactionController::class, 'indexProprietaire']);
 });
 
 // Avec subscribed → accès backoffice complet
@@ -186,7 +200,6 @@ Route::middleware(['auth:sanctum', 'proprietaire', 'subscribed'])
 
         Route::get('/proprietes/{proprieteId}/logements/{id}', [LogementController::class, 'showByPropriete']);
 
-
         Route::patch(
             '/proprietes/{proprieteId}/logements/{id}/status',
             [LogementController::class, 'updateStatusPublication']
@@ -206,12 +219,13 @@ Route::middleware(['auth:sanctum', 'proprietaire', 'subscribed'])
 
         // Stats optionnelles
         Route::get('/proprietaire/stats/historique-6-mois', [ProprietaireDashboardController::class, 'historico6Mois']);
+        Route::get('/proprietaire/stats/historique-mensuel', [ProprietaireDashboardController::class, 'historiqueMensuel']);
         Route::get('/proprietaire/stats/par-propriete', [ProprietaireDashboardController::class, 'statsParPropriete']);
 
         // Rapports Financiers
-        Route::get('/rapports/financiers', [\App\Http\Controllers\API\ProprietaireReportController::class, 'getFinances'])
+        Route::get('/rapports/financiers', [ProprietaireReportController::class, 'getFinances'])
             ->middleware('feature:Rapports financiers avancés');
-        Route::get('/rapports/financiers/export', [\App\Http\Controllers\API\ProprietaireReportController::class, 'exportFinances'])
+        Route::get('/rapports/financiers/export', [ProprietaireReportController::class, 'exportFinances'])
             ->middleware('feature:Export Excel');
 
         // Demandes
@@ -231,21 +245,21 @@ Route::middleware(['auth:sanctum', 'proprietaire', 'subscribed'])
         Route::patch('/paiements/{id}/manuel', [PaymentController::class, 'markAsPaidManually']);
 
         // Score Locataire (NOUVEAU)
-        Route::get('/locataires/{id}/score', [\App\Http\Controllers\API\LocataireController::class, 'voirScoreProprietaire']);
+        Route::get('/locataires/{id}/score', [LocataireController::class, 'voirScoreProprietaire']);
 
         // Versements
         Route::get('/payouts', [PayoutController::class, 'index']);
         Route::get('/payouts/{id}', [PayoutController::class, 'show']);
         Route::get('/earnings', [PayoutController::class, 'currentEarnings']);
 
-// Gestion des méthodes de versement des propriétaires
+        // Gestion des méthodes de versement des propriétaires
         Route::apiResource('payout-methods', PayoutMethodController::class)
             ->except(['show']);  // Nous utilisons setDefault à la place
 
         Route::post('payout-methods/{id}/set-as-default', [PayoutMethodController::class, 'setDefault'])
             ->name('payout-methods.set-as-default');
 
-// LOCATAIRE LIST
+        // LOCATAIRE LIST
         Route::get('/locataires', [PropertyController::class, 'allLocataires']);
     });
 
@@ -279,7 +293,7 @@ Route::middleware(['auth:sanctum', 'locataire'])->prefix('locataire')->group(fun
     Route::post('/paiements/{id}/initier', [PaymentController::class, 'initierLoyer']);
 
     // Score (NOUVEAU)
-    Route::get('/mon-score', [\App\Http\Controllers\API\LocataireController::class, 'voirMonScore']);
+    Route::get('/mon-score', [LocataireController::class, 'voirMonScore']);
 
     // Transactions loyers
     Route::get('/transactions', [TransactionController::class, 'indexLocataire']);
@@ -290,15 +304,17 @@ Route::middleware(['auth:sanctum', 'locataire'])->prefix('locataire')->group(fun
 // ============================================
 
 Route::middleware(['auth:sanctum', 'admin'])->group(function () {
-    Route::get('/test-firestore/{userId}', function ($userId, \App\Services\NotificationService $notifService) {
-        $user = \App\Models\User::find($userId);
-        if (!$user) return response()->json(['error' => 'User not found'], 404);
+    Route::get('/test-firestore/{userId}', function ($userId, NotificationService $notifService) {
+        $user = User::find($userId);
+        if (! $user) {
+            return response()->json(['error' => 'User not found'], 404);
+        }
 
         $notif = $notifService->sendToUser(
             $user,
-            "Test Notification Firestore",
+            'Test Notification Firestore',
             "Si tu vois ça dans Firebase Console > Firestore, c'est gagné !",
-            "test"
+            'test'
         );
 
         return response()->json(['message' => 'Envoyé !', 'mysql_notif' => $notif]);
@@ -306,6 +322,6 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
 
     // NOUVEAU : Mécanisme #4 - Ratio paiements (Admin)
     Route::prefix('admin')->group(function () {
-        Route::get('/bailleurs/ratio-paiements', [\App\Http\Controllers\API\AdminDashboardController::class, 'ratioPaiements']);
+        Route::get('/bailleurs/ratio-paiements', [AdminDashboardController::class, 'ratioPaiements']);
     });
 });

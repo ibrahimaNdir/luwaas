@@ -11,8 +11,10 @@ use App\Models\Propriete;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\BailService;
-use App\Services\PaymentService;
+use App\Services\LandlordEarningsService;
+use App\Services\PayoutProcessorService;
 use App\Services\WebhookService;
+use App\Services\GatewayResolver;
 use App\Contracts\PaymentGatewayInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -110,7 +112,8 @@ class RentPaymentMultiMonthTest extends TestCase
         $transaction = Transaction::create([
             'type'          => 'rent_payment',
             'paiement_id'   => $paiementAout->id,
-            'paydunyatoken' => 'TOKEN_2_MOIS',
+            'gateway_token' => 'TOKEN_2_MOIS',
+            'gateway_used'  => 'paydunya',
             'montant'       => 200000,
             'statut'        => 'en_attente',
             'mode_paiement' => 'wave',
@@ -127,14 +130,27 @@ class RentPaymentMultiMonthTest extends TestCase
         ]);
 
         $bailService    = Mockery::mock(BailService::class);
-        $paymentService = Mockery::mock(PaymentService::class);
-        $paymentService->shouldReceive('redistributeToBailleur')->andReturnNull();
+        $landlordEarningsService = Mockery::mock(LandlordEarningsService::class);
+        $landlordEarningsService->shouldReceive('triggerPayoutCalculation')
+            ->with(Mockery::type('App\Models\Paiement'))
+            ->andReturnNull();
+
+        $payoutProcessorService = Mockery::mock(PayoutProcessorService::class);
+        $payoutProcessorService->shouldReceive('processPayout')
+            ->with(Mockery::type('App\Models\Payout'))
+            ->andReturn(['success' => true]);
+
+        $gatewayResolver = Mockery::mock(GatewayResolver::class);
+        $gatewayResolver->shouldReceive('resolve')
+            ->with('paydunya')
+            ->andReturn($gateway);
 
         $webhookService = new WebhookService(
             $bailService,
-            $paymentService,
-            $gateway,
-            app(\App\Services\CommissionService::class)
+            $landlordEarningsService,
+            $payoutProcessorService,
+            $gatewayResolver,
+            'paydunya'
         );
 
         $request  = Request::create('/webhook/paydunya', 'POST', ['token' => 'TOKEN_2_MOIS']);

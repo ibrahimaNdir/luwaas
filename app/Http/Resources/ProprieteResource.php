@@ -15,10 +15,10 @@ class ProprieteResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id'          => $this->id,
-            'titre'       => ucfirst($this->titre),
-            'type'        => $this->type,
-            'adresse'     => $this->adresse, 
+            'id' => $this->id,
+            'titre' => ucfirst($this->titre),
+            'type' => $this->type,
+            'adresse' => $this->adresse,
             'description' => $this->description,
 
             /*  'geo' => [
@@ -27,11 +27,10 @@ class ProprieteResource extends JsonResource
               ],*/
 
             'localisation' => [
-                'region'      => $this->region->nom,
+                'region' => $this->region->nom,
                 'departement' => $this->departement->nom,
-                'commune'     => $this->commune->nom,
+                'commune' => $this->commune->nom,
             ],
-
 
             // Exemple si vous voulez exposer les logements plus tard :
             // 'logements' => LogementResource::collection($this->whenLoaded('logements')),

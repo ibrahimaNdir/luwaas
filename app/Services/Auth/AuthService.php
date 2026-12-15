@@ -62,17 +62,17 @@ class AuthService
         $firebaseToken = $this->firebaseAuth->createCustomToken(
             $user->id,
             [
-                'email'     => $user->email,
+                'email' => $user->email,
                 'user_type' => $user->user_type,
                 'telephone' => $user->telephone,
             ]
         );
 
         return [
-            'user'           => $user,
-            'token'          => $token,
+            'user' => $user,
+            'token' => $token,
             'firebase_token' => $firebaseToken,
-            'redirect'       => $this->getRedirectPath($user),
+            'redirect' => $this->getRedirectPath($user),
         ];
     }
 
@@ -82,14 +82,14 @@ class AuthService
     public function register(array $data)
     {
         $user = User::create([
-            'prenom'    => $data['prenom'],
-            'nom'       => $data['nom'],
-            'email'     => $data['email'],
+            'prenom' => $data['prenom'],
+            'nom' => $data['nom'],
+            'email' => $data['email'],
             'telephone' => $data['telephone'],
-            'password'  => Hash::make($data['password']),
+            'password' => Hash::make($data['password']),
             'user_type' => $data['user_type'],
             'is_active' => true,
-            'profile'   => $data['profile'] ?? null,
+            'profile' => $data['profile'] ?? null,
         ]);
 
         // ✅ Pas de token ici
@@ -115,10 +115,10 @@ class AuthService
     private function getRedirectPath(User $user): string
     {
         return match ($user->user_type) {
-            'admin'        => '/admin/dashboard',
+            'admin' => '/admin/dashboard',
             'proprietaire' => '/proprietaire/dashboard',
-            'locataire'    => '/locataire/dashboard',
-            default        => '/home',
+            'locataire' => '/locataire/dashboard',
+            default => '/home',
         };
     }
 }

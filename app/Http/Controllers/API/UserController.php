@@ -3,19 +3,18 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Locataire;
-use App\Models\Proprietaire;
-use Illuminate\Support\Facades\Log;
 use App\Http\Requests\StoreLocataireRequest;
 use App\Http\Requests\StoreProprietaireRequest;
+use App\Models\Locataire;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 
 class UserController extends Controller
 {
     /**
      * Permet à un utilisateur propriétaire d'ajouter un profil locataire
-     * @param  \App\Http\Requests\StoreLocataireRequest  $request
-     * @return \Illuminate\Http\JsonResponse
+     *
+     * @return JsonResponse
      */
     public function addLocataireProfile(StoreLocataireRequest $request)
     {
@@ -24,7 +23,7 @@ class UserController extends Controller
         // Empêcher la création du profil s'il existe déjà
         if ($user->locataire) {
             return response()->json([
-                'message' => 'Vous avez déjà un profil locataire.'
+                'message' => 'Vous avez déjà un profil locataire.',
             ], 422);
         }
 
@@ -39,20 +38,21 @@ class UserController extends Controller
             Log::info("Profil locataire ajouté pour l'utilisateur {$user->id}");
 
             return response()->json([
-                'message' => 'Profil locataire ajouté avec succès. Vous pouvez maintenant chercher des logements.'
+                'message' => 'Profil locataire ajouté avec succès. Vous pouvez maintenant chercher des logements.',
             ]);
         } catch (\Exception $e) {
-            Log::error("Erreur lors de l'ajout du profil locataire: " . $e->getMessage());
+            Log::error("Erreur lors de l'ajout du profil locataire: ".$e->getMessage());
+
             return response()->json([
-                'message' => 'Erreur lors de l\'ajout du profil locataire. Veuillez réessayer.'
+                'message' => 'Erreur lors de l\'ajout du profil locataire. Veuillez réessayer.',
             ], 500);
         }
     }
 
     /**
      * Permet à un utilisateur locataire d'ajouter un profil propriétaire
-     * @param  \App\Http\Requests\StoreProprietaireRequest  $request
-     * @return \Illuminate\Http\JsonResponse
+     *
+     * @return JsonResponse
      */
     public function addProprietaireProfile(StoreProprietaireRequest $request)
     {
@@ -61,7 +61,7 @@ class UserController extends Controller
         // Empêcher la création du profil s'il existe déjà
         if ($user->proprietaire) {
             return response()->json([
-                'message' => 'Vous avez déjà un profil propriétaire.'
+                'message' => 'Vous avez déjà un profil propriétaire.',
             ], 422);
         }
 
@@ -76,12 +76,13 @@ class UserController extends Controller
             Log::info("Propriétaire profil ajouté pour l'utilisateur {$user->id}");
 
             return response()->json([
-                'message' => 'Profil propriétaire ajouté avec succès. Vous pouvez maintenant gérer vos biens.'
+                'message' => 'Profil propriétaire ajouté avec succès. Vous pouvez maintenant gérer vos biens.',
             ]);
         } catch (\Exception $e) {
-            Log::error("Erreur lors de l'ajout du profil propriétaire: " . $e->getMessage());
+            Log::error("Erreur lors de l'ajout du profil propriétaire: ".$e->getMessage());
+
             return response()->json([
-                'message' => 'Erreur lors de l\'ajout du profil propriétaire. Veuillez réessayer.'
+                'message' => 'Erreur lors de l\'ajout du profil propriétaire. Veuillez réessayer.',
             ], 500);
         }
     }

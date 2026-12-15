@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Logement extends Model
 {
+    use HasFactory, SoftDeletes;
+
     protected $fillable = [
         'propriete_id',
         'numero',
@@ -23,17 +27,17 @@ class Logement extends Model
     ];
 
     protected $casts = [
-        'statut_occupe'      => 'string',
-        'meuble'             => 'boolean',
-        'superficie'         => 'float',
-        'prix_loyer'         => 'float',
-        'is_highlighted'     => 'boolean',
+        'statut_occupe' => 'string',
+        'meuble' => 'boolean',
+        'superficie' => 'float',
+        'prix_loyer' => 'float',
+        'is_highlighted' => 'boolean',
     ];
 
     protected $attributes = [
-        'statut_occupe'      => 'disponible',
+        'statut_occupe' => 'disponible',
         'statut_publication' => 'brouillon',
-        'is_highlighted'     => false,
+        'is_highlighted' => false,
     ];
 
     public function propriete()

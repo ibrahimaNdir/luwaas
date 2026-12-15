@@ -20,27 +20,28 @@ interface PaymentGatewayInterface
     /**
      * Créer une invoice de paiement chez l'agrégateur.
      *
-     * @param  Transaction $transaction  La transaction locale (déjà créée en DB)
-     * @param  array       $options      description, store_tagline, cancel_url, return_url, callback_url
-     * @return array                     ['token' => '...', 'payment_url' => '...', 'raw' => [...]]
+     * @param  Transaction  $transaction  La transaction locale (déjà créée en DB)
+     * @param  array  $options  description, store_tagline, cancel_url, return_url, callback_url
+     * @return array ['token' => '...', 'payment_url' => '...', 'raw' => [...]]
      */
     public function initiateCheckout(Transaction $transaction, array $options): array;
 
     /**
      * Envoyer de l'argent directement sur le compte mobile d'un destinataire (reversement bailleur).
      *
-     * @param  string $recipient  Numéro de téléphone ou alias du bailleur
-     * @param  float  $amount     Montant net à reverser (déjà déduit de la commission Luwaas)
-     * @return array              Réponse brute du gateway
-     * @throws \Exception         Si le reversement échoue
+     * @param  string  $recipient  Numéro de téléphone ou alias du bailleur
+     * @param  float  $amount  Montant net à reverser (déjà déduit de la commission Luwaas)
+     * @return array Réponse brute du gateway
+     *
+     * @throws \Exception Si le reversement échoue
      */
     public function directPayout(string $recipient, float $amount): array;
 
     /**
      * Vérifier l'authenticité d'un webhook entrant.
      *
-     * @param  Request $request  La requête HTTP du webhook
-     * @return bool              true si la signature est valide
+     * @param  Request  $request  La requête HTTP du webhook
+     * @return bool true si la signature est valide
      */
     public function verifyWebhook(Request $request): bool;
 
@@ -48,13 +49,12 @@ interface PaymentGatewayInterface
      * Normaliser le payload d'un webhook en un format standard,
      * indépendant de l'agrégateur.
      *
-     * @param  Request $request
      * @return array [
-     *     'token'           => string,   // identifiant unique de la transaction chez le gateway
-     *     'status'          => string,   // 'completed' | 'failed' | 'cancelled' | 'pending'
-     *     'amount'          => float,    // montant reçu
-     *     'transaction_ref' => string,   // référence interne du gateway
-     * ]
+     *               'token'           => string,   // identifiant unique de la transaction chez le gateway
+     *               'status'          => string,   // 'completed' | 'failed' | 'cancelled' | 'pending'
+     *               'amount'          => float,    // montant reçu
+     *               'transaction_ref' => string,   // référence interne du gateway
+     *               ]
      */
     public function normalizeWebhookPayload(Request $request): array;
 
@@ -62,8 +62,15 @@ interface PaymentGatewayInterface
      * Récupérer le taux de commission PSP pour un opérateur donné.
      * Lu depuis la table commission_rates (pas hardcodé).
      *
-     * @param  string $operator  wave | orange_money | free_money | card
-     * @return float             Taux décimal (ex: 0.015 pour 1.5%)
+     * @param  string  $operator  wave | orange_money | free_money | card
+     * @return float Taux décimal (ex: 0.015 pour 1.5%)
      */
     public function getPspRate(string $operator): float;
+
+    /**
+     * Get the gateway name.
+     *
+     * @return string Gateway identifier (e.g., 'paydunya', 'bictorys')
+     */
+    public function getName(): string;
 }

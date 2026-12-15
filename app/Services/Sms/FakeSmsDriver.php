@@ -16,7 +16,7 @@ class FakeSmsDriver implements SmsProviderInterface
     {
         $this->messages[] = [
             'recipient' => $recipient,
-            'message'   => $message,
+            'message' => $message,
         ];
 
         Log::info("[FakeSmsDriver] SMS simulé envoyé à $recipient: $message");
@@ -34,6 +34,7 @@ class FakeSmsDriver implements SmsProviderInterface
                 return true;
             }
         }
+
         return false;
     }
 }

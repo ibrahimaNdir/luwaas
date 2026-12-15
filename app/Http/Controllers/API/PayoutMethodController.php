@@ -3,14 +3,11 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\PayoutMethodStoreRequest;
+use App\Http\Requests\PayoutMethodUpdateRequest;
 use App\Models\PayoutMethod;
 use App\Models\Proprietaire;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\Rule;
-use App\Http\Requests\PayoutMethodStoreRequest;
-use App\Http\Requests\PayoutMethodUpdateRequest;
 
 /**
  * @group Méthodes de versement
@@ -49,15 +46,15 @@ class PayoutMethodController extends Controller
 
         if ($exists) {
             return response()->json([
-                'message' => 'Ce moyen de paiement existe déjà pour ce propriétaire.'
+                'message' => 'Ce moyen de paiement existe déjà pour ce propriétaire.',
             ], 422);
         }
 
         $method = PayoutMethod::create(array_merge($validated, [
             'proprietaire_id' => $proprietaire->id,
-            'is_active'       => true,
-            'is_default'      => false, // by default, new methods are not set as default
-            'verified_at'     => null,
+            'is_active' => true,
+            'is_default' => false, // by default, new methods are not set as default
+            'verified_at' => null,
         ]));
 
         return response()->json($method, 201);
@@ -96,7 +93,7 @@ class PayoutMethodController extends Controller
         // Check for duplicate if channel or phone is being updated
         if (isset($validated['payout_channel']) || isset($validated['payout_phone'])) {
             $channel = $validated['payout_channel'] ?? $payoutMethod->payout_channel;
-            $phone   = $validated['payout_phone'] ?? $payoutMethod->payout_phone;
+            $phone = $validated['payout_phone'] ?? $payoutMethod->payout_phone;
 
             $exists = PayoutMethod::where('proprietaire_id', $this->getProprietaireId())
                 ->where('payout_channel', $channel)
@@ -106,7 +103,7 @@ class PayoutMethodController extends Controller
 
             if ($exists) {
                 return response()->json([
-                    'message' => 'Ce moyen de paiement existe déjà pour ce propriétaire.'
+                    'message' => 'Ce moyen de paiement existe déjà pour ce propriétaire.',
                 ], 422);
             }
         }
@@ -165,7 +162,7 @@ class PayoutMethodController extends Controller
         }
 
         // Ensure the method is active
-        if (!$payoutMethod->is_active) {
+        if (! $payoutMethod->is_active) {
             return response()->json(['message' => 'Le moyen de paiement doit être actif pour être défini comme défaut.'], 422);
         }
 
@@ -218,10 +215,10 @@ class PayoutMethodController extends Controller
 
         // If the number does not start with the country code for Senegal (221), prepend it
         if (substr($digits, 0, 3) !== '221') {
-            $digits = '221' . $digits;
+            $digits = '221'.$digits;
         }
 
         // Return in E.164 format with a plus sign
-        return '+' . $digits;
+        return '+'.$digits;
     }
 }

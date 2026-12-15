@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Paiement;
 use App\Services\SmsService;
 use Carbon\Carbon;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 class SendRentReminders extends Command
@@ -43,17 +43,17 @@ class SendRentReminders extends Command
             $proprietaire = $paiement->bail->proprietaire ?? null;
             $locataireUser = $paiement->locataire->user ?? null;
 
-            if (!$proprietaire || !$locataireUser || !$locataireUser->telephone) {
+            if (! $proprietaire || ! $locataireUser || ! $locataireUser->telephone) {
                 continue;
             }
 
             // Vérifier si le propriétaire a accès à la feature
             if ($proprietaire->canUseFeature('Rappels automatiques de loyer par SMS')) {
-                
+
                 $montant = number_format($paiement->montant_restant, 0, ',', ' ');
                 $mois = Carbon::parse($paiement->date_echeance)->translatedFormat('F Y');
                 $dateEcheance = Carbon::parse($paiement->date_echeance);
-                
+
                 if ($dateEcheance->isPast()) {
                     $message = "Bonjour {$locataireUser->prenom}, votre loyer de {$montant} FCFA pour {$mois} est en retard. Merci de régulariser la situation.";
                 } elseif ($dateEcheance->isToday()) {
@@ -72,6 +72,7 @@ class SendRentReminders extends Command
         }
 
         $this->info("Terminé. {$count} rappel(s) envoyé(s).");
+
         return 0;
     }
 }

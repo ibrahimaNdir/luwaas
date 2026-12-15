@@ -2,28 +2,33 @@
 
 namespace App\Services;
 
-use App\Traits\Loggable;
 use App\Contracts\SmsProviderInterface;
+use App\Models\Bail;
+use App\Models\NotificationDeadLetter;
+use App\Models\Paiement;
+use App\Models\User;
+use App\Traits\Loggable;
+use Google\Cloud\Core\Timestamp;
+use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Contract\Firestore;
 use Kreait\Firebase\Contract\Messaging;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Kreait\Firebase\Messaging\MessageData;
 use Kreait\Firebase\Messaging\Notification;
-use Google\Cloud\Core\Timestamp;
-use Illuminate\Support\Facades\Log;
-use App\Models\User;
-use App\Models\NotificationDeadLetter;
 
 class NotificationService
 {
     use Loggable;
 
     protected Messaging $messaging;
+
     protected Firestore $firestore;
+
     protected $sms;
 
     // FCM error statuses that indicate invalid token
     private const INVALID_FCM_STATUSES = ['NOT_REGISTERED', 'INVALID_ARGUMENT'];
+
     private const INVALID_FCM_MESSAGE_PATTERNS = ['InvalidRegistration', 'NotRegistered'];
 
     public function __construct(Messaging $messaging, Firestore $firestore, SmsProviderInterface $sms)
@@ -36,17 +41,18 @@ class NotificationService
     /**
      * Send a notification to a user (FCM + Firestore)
      *
-     * @param \App\Models\User $user The recipient user
-     * @param string $title Notification title
-     * @param string $body Notification body
-     * @param string $type Notification type (e.g., demande_recue, demande_acceptee)
-     * @param array $data Additional data (optional)
+     * @param  User  $user  The recipient user
+     * @param  string  $title  Notification title
+     * @param  string  $body  Notification body
+     * @param  string  $type  Notification type (e.g., demande_recue, demande_acceptee)
+     * @param  array  $data  Additional data (optional)
      * @return bool Success if at least one method succeeded
      */
     public function sendToUser(User $user, string $title, string $body, string $type, array $data = []): bool
     {
-        if (!$user) {
-            $this->logDev('warning', "NotificationService: Utilisateur nul");
+        if (! $user) {
+            $this->logDev('warning', 'NotificationService: Utilisateur nul');
+
             return false;
         }
 
@@ -75,7 +81,7 @@ class NotificationService
                             $messageError = $resp->getError()->getMessage() ?? '';
 
                             if (in_array($status, self::INVALID_FCM_STATUSES, true) ||
-                                preg_match('/' . implode('|', self::INVALID_FCM_MESSAGE_PATTERNS) . '/', $messageError)) {
+                                preg_match('/'.implode('|', self::INVALID_FCM_MESSAGE_PATTERNS).'/', $messageError)) {
                                 $this->markFcmTokenAsInvalid($user->id, $token);
                                 $this->logDev('info', "Token FCM invalide détecté et marqué pour l'utilisateur {$user->id}");
                                 $attempt = $maxAttempts;
@@ -92,12 +98,12 @@ class NotificationService
                     $messageError = $e->getMessage() ?? '';
 
                     if (in_array($statusCode, self::INVALID_FCM_STATUSES, true) ||
-                        preg_match('/' . implode('|', self::INVALID_FCM_MESSAGE_PATTERNS) . '/', $messageError)) {
+                        preg_match('/'.implode('|', self::INVALID_FCM_MESSAGE_PATTERNS).'/', $messageError)) {
                         $this->markFcmTokenAsInvalid($user->id, $token);
                         $this->logDev('info', "Token FCM invalide détecté et marqué pour l'utilisateur {$user->id}");
                         break;
                     } else {
-                        Log::warning("Erreur FCM pour l'utilisateur {$user->id} (tentative {$attempt}) : " . $e->getMessage());
+                        Log::warning("Erreur FCM pour l'utilisateur {$user->id} (tentative {$attempt}) : ".$e->getMessage());
                         if ($attempt < $maxAttempts) {
                             usleep($delayMs * 1000);
                             $delayMs *= 2;
@@ -123,7 +129,7 @@ class NotificationService
                         'body' => $body,
                         'type' => $type,
                         'read' => false,
-                        'createdAt' => new Timestamp(new \DateTime()),
+                        'createdAt' => new Timestamp(new \DateTime),
                         'data' => $data,
                     ]);
 
@@ -131,7 +137,7 @@ class NotificationService
                 $this->logDev('info', "Firestore notification enregistrée pour l'utilisateur {$user->id} (tentative {$attempt})");
                 break;
             } catch (\Exception $e) {
-                Log::error("Erreur Firestore pour l'utilisateur {$user->id} (tentative {$attempt}) : " . $e->getMessage());
+                Log::error("Erreur Firestore pour l'utilisateur {$user->id} (tentative {$attempt}) : ".$e->getMessage());
                 if ($attempt < $maxAttemptsFs) {
                     usleep($delayMsFs * 1000);
                     $delayMsFs *= 2;
@@ -140,7 +146,7 @@ class NotificationService
         }
 
         // If both FCM and Firestore failed, store in dead letter queue
-        if (!$fcmSent && !$firestoreSent) {
+        if (! $fcmSent && ! $firestoreSent) {
             $this->storeInDeadLetter($user, $title, $body, $type, $data, $maxAttempts + $maxAttemptsFs);
             Log::warning("Notification stockée dans la file d'attente de lettres mortes pour l'utilisateur {$user->id}");
         }
@@ -157,7 +163,7 @@ class NotificationService
                 Log::debug("Jeton FCM invalidé pour l'utilisateur {$userId}");
             }
         } catch (\Exception $e) {
-            Log::warning("Échec de l'invalidation du jeton FCM pour l'utilisateur {$userId} : " . $e->getMessage());
+            Log::warning("Échec de l'invalidation du jeton FCM pour l'utilisateur {$userId} : ".$e->getMessage());
         }
     }
 
@@ -171,7 +177,7 @@ class NotificationService
             }
         }
 
-        $this->logDev('info', "Notifications envoyées : {$successCount}/" . count($users));
+        $this->logDev('info', "Notifications envoyées : {$successCount}/".count($users));
 
         return $successCount;
     }
@@ -181,7 +187,8 @@ class NotificationService
         try {
             return $this->sms->send($to, $message);
         } catch (\Exception $e) {
-            Log::warning("Erreur lors de l'envoi du SMS à {$to} : " . $e->getMessage());
+            Log::warning("Erreur lors de l'envoi du SMS à {$to} : ".$e->getMessage());
+
             return false;
         }
     }
@@ -195,13 +202,15 @@ class NotificationService
                 ->collection('notifications')
                 ->document($notificationId)
                 ->update([
-                    ['path' => 'read', 'value' => true]
+                    ['path' => 'read', 'value' => true],
                 ]);
 
             $this->logDev('info', "Notification {$notificationId} marquée comme lue pour l'utilisateur {$userId}");
+
             return true;
         } catch (\Exception $e) {
-            Log::error("Erreur lors de la marquage de la notification comme lue : " . $e->getMessage());
+            Log::error('Erreur lors de la marquage de la notification comme lue : '.$e->getMessage());
+
             return false;
         }
     }
@@ -219,15 +228,17 @@ class NotificationService
             $count = 0;
             foreach ($notifications as $notification) {
                 $notification->reference()->update([
-                    ['path' => 'read', 'value' => true]
+                    ['path' => 'read', 'value' => true],
                 ]);
                 $count++;
             }
 
             $this->logDev('info', "{$count} notifications marquées comme lues pour l'utilisateur {$userId}");
+
             return $count;
         } catch (\Exception $e) {
-            Log::error("Erreur lors du marquage de toutes les notifications comme lues : " . $e->getMessage());
+            Log::error('Erreur lors du marquage de toutes les notifications comme lues : '.$e->getMessage());
+
             return 0;
         }
     }
@@ -243,9 +254,11 @@ class NotificationService
                 ->delete();
 
             $this->logDev('info', "Notification {$notificationId} supprimée pour l'utilisateur {$userId}");
+
             return true;
         } catch (\Exception $e) {
-            Log::error("Erreur lors de la suppression de la notification : " . $e->getMessage());
+            Log::error('Erreur lors de la suppression de la notification : '.$e->getMessage());
+
             return false;
         }
     }
@@ -262,8 +275,47 @@ class NotificationService
 
             return count($notifications);
         } catch (\Exception $e) {
-            Log::error("Erreur lors de la récupération du nombre de notifications non lues : " . $e->getMessage());
+            Log::error('Erreur lors de la récupération du nombre de notifications non lues : '.$e->getMessage());
+
             return 0;
+        }
+    }
+
+    /**
+     * Send a notification to the landlord that a payment has been received.
+     *
+     * @param  Bail  $bail  The lease contract
+     * @param  Paiement  $paiement  The payment record
+     */
+    public function sendPaymentReceivedNotification(Bail $bail, Paiement $paiement): void
+    {
+        // Retrieve the landlord user
+        $proprietaire = $bail->logement->propriete->proprietaire;
+        $user = $proprietaire->user;
+
+        if (! $user) {
+            $this->logDev('warning', "NotificationService: Aucun utilisateur lié au propriétaire pour le bail {$bail->id}");
+
+            return;
+        }
+
+        $amount = number_format($paiement->montant, 0, ',', ' ');
+        $logementRef = $bail->logement->reference ?? 'N/A';
+        $title = 'Paiement reçu';
+        $body = "Un paiement de {$amount} XOF a été reçu pour le logement {$logementRef} (bail {$bail->reference}).";
+
+        // Send via FCM/Firestore
+        $this->sendToUser($user, $title, $body, 'paiement_reçu', [
+            'paiement_id' => $paiement->id,
+            'bail_id' => $bail->id,
+            'amount' => $paiement->montant,
+        ]);
+
+        // Optionally send an SMS
+        try {
+            $this->sms->send($proprietaire->user->telephone, $body);
+        } catch (\Exception $e) {
+            Log::warning("Échec d'envoi SMS de notification de paiement reçu au propriétaire {$proprietaire->id} : {$e->getMessage()}");
         }
     }
 
@@ -277,11 +329,11 @@ class NotificationService
                 'type' => $type,
                 'data' => $data,
                 'attempts' => $totalAttempts,
-                'failed_at' => new \DateTime(),
+                'failed_at' => new \DateTime,
             ]);
             Log::debug("Notification stockée dans la file d'attente de lettres mortes pour l'utilisateur {$user->id}");
         } catch (\Exception $e) {
-            Log::error("Échec lors du stockage dans la file d'attente de lettres mortes : " . $e->getMessage());
+            Log::error("Échec lors du stockage dans la file d'attente de lettres mortes : ".$e->getMessage());
         }
     }
 }

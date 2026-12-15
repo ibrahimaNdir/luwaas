@@ -17,6 +17,7 @@ return new class extends Migration
                 ->constrained('departements')
                 ->onDelete('cascade');
             $table->string('nom');
+            $table->string('code')->nullable(); // ex: PLT
             $table->timestamps();
             $table->unique(['departement_id', 'nom']);
         });
