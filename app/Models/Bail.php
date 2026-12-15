@@ -1,15 +1,14 @@
 <?php
 
 namespace App\Models;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Bail extends Model
-
 {
     use HasFactory;
-    
+
     protected $table = 'baux';
 
     protected $fillable = [
@@ -49,13 +48,13 @@ class Bail extends Model
 
     protected $casts = [
         'renouvellement_automatique' => 'boolean',
-        'date_debut'                 => 'date',
-        'date_fin'                   => 'date',
-        'date_activation'            => 'datetime',
-        'montant_caution_signature'  => 'decimal:2',
-        'montant_caution_etale'      => 'decimal:2',
-        'mensualite_caution'         => 'decimal:2',
-        
+        'date_debut' => 'date',
+        'date_fin' => 'date',
+        'date_activation' => 'datetime',
+        'montant_caution_signature' => 'decimal:2',
+        'montant_caution_etale' => 'decimal:2',
+        'mensualite_caution' => 'decimal:2',
+
     ];
 
     // ═══════════════════════════════════════════

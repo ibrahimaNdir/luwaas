@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -13,12 +12,10 @@ class CommuneSeeder extends Seeder
      */
     public function run(): void
     {
-        $depDakar      = DB::table('departements')->where('nom', 'Dakar')->first();
+        $depDakar = DB::table('departements')->where('nom', 'Dakar')->first();
         $depGuediawaye = DB::table('departements')->where('nom', 'Guédiawaye')->first();
-        $depPikine     = DB::table('departements')->where('nom', 'Pikine')->first();
-        $depRufisque   = DB::table('departements')->where('nom', 'Rufisque')->first();
-
-       
+        $depPikine = DB::table('departements')->where('nom', 'Pikine')->first();
+        $depRufisque = DB::table('departements')->where('nom', 'Rufisque')->first();
 
         $communes = [
 
@@ -90,7 +87,7 @@ class CommuneSeeder extends Seeder
             // -------------------------------------------------------
             // Département de Thiès (10 communes)
             // -------------------------------------------------------
-           
+
         ];
 
         DB::table('communes')->insert($communes);

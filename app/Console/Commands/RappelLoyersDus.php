@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Bail;
 use App\Services\NotificationService;
 use Carbon\Carbon;
+use Illuminate\Console\Command;
 
 class RappelLoyersDus extends Command
 {
@@ -40,9 +40,9 @@ class RappelLoyersDus extends Command
         // Trouver tous les baux actifs avec loyer dû dans 3 jours
         // (Adapte selon ta structure DB - exemple si tu as une table paiements)
         $baux = Bail::where('statut', 'actif')
-            ->whereHas('paiements', function($query) use ($dateEcheance) {
+            ->whereHas('paiements', function ($query) use ($dateEcheance) {
                 $query->where('date_echeance', $dateEcheance)
-                      ->where('statut', 'en_attente');
+                    ->where('statut', 'en_attente');
             })
             ->with(['locataire.user', 'proprietaire.user'])
             ->get();
@@ -54,9 +54,9 @@ class RappelLoyersDus extends Command
             if ($bail->locataire && $bail->locataire->user) {
                 $this->notificationService->sendToUser(
                     $bail->locataire->user,
-                    "Rappel : Loyer à payer",
+                    'Rappel : Loyer à payer',
                     "Votre loyer de {$bail->montant_loyer} FCFA est dû le {$dateEcheance}. Pensez à effectuer le paiement.",
-                    "rappel_loyer",
+                    'rappel_loyer',
                     [
                         'bail_id' => (string) $bail->id,
                         'montant' => $bail->montant_loyer,
@@ -70,9 +70,9 @@ class RappelLoyersDus extends Command
             if ($bail->proprietaire && $bail->proprietaire->user) {
                 $this->notificationService->sendToUser(
                     $bail->proprietaire->user,
-                    "Rappel : Loyer à recevoir",
+                    'Rappel : Loyer à recevoir',
                     "Le loyer de {$bail->montant_loyer} FCFA est dû dans 3 jours pour votre logement.",
-                    "rappel_loyer_bailleur",
+                    'rappel_loyer_bailleur',
                     [
                         'bail_id' => (string) $bail->id,
                         'montant' => $bail->montant_loyer,
@@ -82,6 +82,7 @@ class RappelLoyersDus extends Command
         }
 
         $this->info("✅ {$count} notifications de rappel envoyées.");
+
         return 0;
     }
 }

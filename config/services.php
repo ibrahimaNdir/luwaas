@@ -31,42 +31,36 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
-    
     // PAYPAL (Pour tests et développement)
-   
+
     'paypal' => [
         'client_id' => env('PAYPAL_CLIENT_ID'),
-        'secret' => env('PAYPAL_SECRET'), 
-        'webhook_id' => env('PAYPAL_WEBHOOK_ID'), 
-        'sandbox' => env('PAYPAL_SANDBOX', true), 
-        'enabled' => env('PAYPAL_ENABLED', true), 
+        'secret' => env('PAYPAL_SECRET'),
+        'webhook_id' => env('PAYPAL_WEBHOOK_ID'),
+        'sandbox' => env('PAYPAL_SANDBOX', true),
+        'enabled' => env('PAYPAL_ENABLED', true),
     ],
 
     'paydunya' => [
-    'master_key'  => env('PAYDUNYA_MASTER_KEY'),
-    'private_key' => env('PAYDUNYA_PRIVATE_KEY'),
-    'public_key'  => env('PAYDUNYA_PUBLIC_KEY'),
-    'token'       => env('PAYDUNYA_TOKEN'),
-    'mode'        => env('PAYDUNYA_MODE', 'test'),
-],
+        'master_key' => env('PAYDUNYA_MASTER_KEY'),
+        'private_key' => env('PAYDUNYA_PRIVATE_KEY'),
+        'public_key' => env('PAYDUNYA_PUBLIC_KEY'),
+        'token' => env('PAYDUNYA_TOKEN'),
+        'mode' => env('PAYDUNYA_MODE', 'test'),
+    ],
 
     'bictorys' => [
         'master_key' => env('BICTORYS_MASTER_KEY'),
-        'api_key'    => env('BICTORYS_API_KEY'),
-        'private_key'=> env('BICTORYS_PRIVATE_KEY'),
+        'api_key' => env('BICTORYS_API_KEY'),
+        'private_key' => env('BICTORYS_PRIVATE_KEY'),
         'webhook_secret' => env('BICTORYS_WEBHOOK_SECRET'),
     ],
 
-'whatsapp' => [
-    'token'           => env('WHATSAPP_TOKEN'),
-    'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
-    'otp_template'    => env('WHATSAPP_OTP_TEMPLATE', 'luwaas_otp_verification'),
-],
-
-
-
-
-
+    'whatsapp' => [
+        'token' => env('WHATSAPP_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'otp_template' => env('WHATSAPP_OTP_TEMPLATE', 'luwaas_otp_verification'),
+    ],
 
     /*
 
@@ -81,11 +75,9 @@ return [
         'enabled' => env('WAVE_ENABLED', false), // Désactivé par défaut
     ], */
 
-
-
     /*
     // ORANGE MONEY (Pour production)
-    
+
 
     'orange_money' => [
         'merchant_key' => env('OM_MERCHANT_KEY'),
@@ -95,7 +87,7 @@ return [
         'enabled' => env('OM_ENABLED', false), // Désactivé par défaut
     ], */
 
-    /* 
+    /*
     'free_money' => [
         'api_key' => env('FREE_MONEY_API_KEY'),
         'merchant_id' => env('FREE_MONEY_MERCHANT_ID'),
@@ -118,8 +110,7 @@ return [
         'key' => env('FCM_SERVER_KEY'),
     ],
 
-    
-/*
+    /*
      * Geocoding service (Nominatim/OpenStreetMap with cache)
      */
     'geocoding' => [

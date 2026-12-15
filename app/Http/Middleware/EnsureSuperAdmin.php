@@ -12,9 +12,9 @@ class EnsureSuperAdmin
     {
         $user = $request->user();
 
-        if (!$user || $user->user_type !== 'admin' || !$user->admin?->is_active) {
+        if (! $user || $user->user_type !== 'admin' || ! $user->admin?->is_active) {
             return response()->json([
-                'message' => 'Accès refusé. Super admin uniquement.'
+                'message' => 'Accès refusé. Super admin uniquement.',
             ], 403);
         }
 

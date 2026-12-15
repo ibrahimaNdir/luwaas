@@ -2,22 +2,22 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Bail;
 use App\Models\Paiement;
-use Carbon\Carbon;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 class GenererFacturesLoyers extends Command
 {
     // Le nom de la commande pour la lancer dans le terminal
     protected $signature = 'luwaas:generer-loyers';
+
     protected $description = 'Génère les paiements de loyer 5 jours avant la date d\'échéance';
 
     public function handle()
     {
         $this->info('Démarrage de la génération des loyers...');
-        
+
         // On cible la date dans exactement 5 jours
         $dateCible = now()->addDays(5);
         $jourCible = $dateCible->day; // On récupère juste le jour (ex: le 5)
@@ -25,19 +25,19 @@ class GenererFacturesLoyers extends Command
 
         // On cherche tous les baux actifs dont le jour d'échéance correspond
         $baux = Bail::where('statut', 'actif')
-                    ->where('jour_echeance', $jourCible)
-                    ->get();
+            ->where('jour_echeance', $jourCible)
+            ->get();
 
         $compteur = 0;
 
         foreach ($baux as $bail) {
             // VERROU DE SÉCURITÉ : Vérifier si la facture de ce mois n'existe pas déjà
             $factureExiste = Paiement::where('bail_id', $bail->id)
-                                    ->where('periode', $periodeCible)
-                                    ->where('type', 'loyer_mensuel')
-                                    ->exists();
+                ->where('periode', $periodeCible)
+                ->where('type', 'loyer_mensuel')
+                ->exists();
 
-            if (!$factureExiste) {
+            if (! $factureExiste) {
                 Paiement::create([
                     'locataire_id' => $bail->locataire_id,
                     'bail_id' => $bail->id,
@@ -50,7 +50,7 @@ class GenererFacturesLoyers extends Command
                     'periode' => $periodeCible,
                 ]);
                 $compteur++;
-                
+
                 // Bonus : Tu pourrais déclencher un Event ici pour envoyer une Notif Push "Votre nouveau loyer est disponible"
             }
         }

@@ -91,3 +91,4 @@ tests/Feature/ExceptionHandlerTest.php
 tests/Feature/FactoryTest.php
 tests/Feature/LogementArchivingTest.php
 tests/Feature/PlanTest.php
+database/data/

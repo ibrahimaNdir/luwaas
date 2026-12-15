@@ -3,7 +3,6 @@
 namespace App\Listeners;
 
 use App\Events\BailSigne;
-
 use App\Services\NotificationService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 
@@ -24,11 +23,11 @@ class NotifierBailleurBailSigne implements ShouldQueue
         $bail = $event->bail;
 
         $locataireNom = ucfirst($bail->locataire->user->prenom)
-            . ' ' . ucfirst($bail->locataire->user->nom);
+            .' '.ucfirst($bail->locataire->user->nom);
 
         $logementInfo = $bail->logement
             ? "{$bail->logement->typelogement} {$bail->logement->numero}"
-            : "votre logement";
+            : 'votre logement';
 
         $montant = number_format($bail->montant_total, 0, ',', ' ');
 
@@ -36,13 +35,13 @@ class NotifierBailleurBailSigne implements ShouldQueue
         if ($bail->proprietaire && $bail->proprietaire->user) {
             $this->notificationService->sendToUser(
                 $bail->proprietaire->user,
-                "Bail signé et payé ✅",
+                'Bail signé et payé ✅',
                 "{$locataireNom} a payé {$montant} FCFA pour {$logementInfo}. Le bail est actif !",
-                "paiement_bail",
+                'paiement_bail',
                 [
-                    'bail_id'       => (string) $bail->id,
-                    'logement_id'   => (string) $bail->logement_id,
-                    'montant'       => (string) $bail->montant_total,
+                    'bail_id' => (string) $bail->id,
+                    'logement_id' => (string) $bail->logement_id,
+                    'montant' => (string) $bail->montant_total,
                     'locataire_nom' => $locataireNom,
                 ]
             );
@@ -52,14 +51,14 @@ class NotifierBailleurBailSigne implements ShouldQueue
         if ($bail->locataire && $bail->locataire->user) {
             $this->notificationService->sendToUser(
                 $bail->locataire->user,
-                "Paiement confirmé 🏠",
+                'Paiement confirmé 🏠',
                 "Votre paiement de {$montant} FCFA a été reçu. Votre bail pour {$logementInfo} est maintenant actif.",
-                "bail_actif",
+                'bail_actif',
                 [
-                    'bail_id'     => (string) $bail->id,
+                    'bail_id' => (string) $bail->id,
                     'logement_id' => (string) $bail->logement_id,
-                    'montant'     => (string) $bail->montant_total,
-                    'pdf_url'     => $bail->pdf_url ?? null,
+                    'montant' => (string) $bail->montant_total,
+                    'pdf_url' => $bail->pdf_url ?? null,
                 ]
             );
         }

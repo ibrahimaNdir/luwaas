@@ -2,16 +2,14 @@
 
 namespace App\Services;
 
+use App\Constants\PaymentStatus;
 use App\Models\Paiement;
 use App\Models\Plan;
 use App\Models\Proprietaire;
 use App\Models\Subscription;
 use App\Models\Transaction;
-use App\Services\GatewayResolver;
-use App\Services\PhoneNumberFormatter;
-use Illuminate\Support\Facades\Config;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\App;
-use App\Constants\PaymentStatus;
 
 class PaymentService
 {
@@ -26,7 +24,7 @@ class PaymentService
     // PLANS
     // ════════════════════════════════════════════════
 
-    public function getPlans(): \Illuminate\Database\Eloquent\Collection
+    public function getPlans(): Collection
     {
         return Plan::where('is_active', true)->orderBy('price_xof')->get();
     }
@@ -53,11 +51,11 @@ class PaymentService
 
         if ($enCours) {
             return [
-                'message'     => 'Une transaction est déjà en cours.',
+                'message' => 'Une transaction est déjà en cours.',
                 'transaction' => [
-                    'id'            => $enCours->id,
-                    'reference'     => $enCours->reference,
-                    'montant'       => $enCours->montant,
+                    'id' => $enCours->id,
+                    'reference' => $enCours->reference,
+                    'montant' => $enCours->montant,
                     'lien_paiement' => $enCours->lien_paiement,
                 ],
                 'status' => 422,
@@ -81,11 +79,11 @@ class PaymentService
 
         if ($enCours) {
             return [
-                'message'     => 'Un paiement abonnement est déjà en cours.',
+                'message' => 'Un paiement abonnement est déjà en cours.',
                 'transaction' => [
-                    'id'            => $enCours->id,
-                    'reference'     => $enCours->reference,
-                    'montant'       => $enCours->montant,
+                    'id' => $enCours->id,
+                    'reference' => $enCours->reference,
+                    'montant' => $enCours->montant,
                     'lien_paiement' => $enCours->lien_paiement,
                 ],
                 'status' => 422,
@@ -107,16 +105,16 @@ class PaymentService
         }
 
         $transaction = Transaction::create([
-            'type'             => 'rent_payment',
-            'paiement_id'      => $paiement->id,
-            'mode_paiement'    => $operateur,
-            'montant'          => $paiement->montant_attendu,
-            'statut'           => PaymentStatus::PENDING,
-            'reference'        => $this->genererReference('LOYER', $paiement->bail_id, $paiement->id),
+            'type' => 'rent_payment',
+            'paiement_id' => $paiement->id,
+            'mode_paiement' => $operateur,
+            'montant' => $paiement->montant_attendu,
+            'statut' => PaymentStatus::PENDING,
+            'reference' => $this->genererReference('LOYER', $paiement->bail_id, $paiement->id),
             'telephone_payeur' => $telephone,
-            'ip_address'       => $ip,
+            'ip_address' => $ip,
             'date_transaction' => now(),
-            'expire_at'        => now()->addMinutes(
+            'expire_at' => now()->addMinutes(
                 App::environment('local', 'testing')
                     ? config('luwaas.sandbox.payment_timeout_minutes')
                     : config('luwaas.payment_timeout_minutes')
@@ -126,31 +124,35 @@ class PaymentService
         $gateway = $this->gatewayResolver->getActiveGateway();
         $formattedPhone = PhoneNumberFormatter::formatE164($telephone);
 
-        $paymentResult = $gateway->processPayin(
-            $paiement->montant_attendu,
-            $formattedPhone,
-            $transaction->reference,
-            $operateur
-        );
+        $options = [
+            'description' => 'Paiement loyer Luwaas',
+            'store_tagline' => config('app.tagline', 'Gestion locative'),
+            'cancel_url' => config('app.url').'/paiement/annule',
+            'return_url' => config('app.url').'/paiement/succes',
+            'callback_url' => config('app.url').'/api/webhook/'.strtolower($gateway->getName()),
+            'channel' => $operateur,
+        ];
+        $paymentResult = $gateway->initiateCheckout($transaction, $options);
 
-        if (!$paymentResult['success']) {
+        if (! $paymentResult['success']) {
             $transaction->update(['statut' => PaymentStatus::FAILED]);
+
             return [
-                'message' => 'Erreur lors de l\'initiation du paiement : ' . $paymentResult['error'],
-                'status'  => 500,
+                'message' => 'Erreur lors de l\'initiation du paiement : '.$paymentResult['error'],
+                'status' => 500,
             ];
         }
 
         $transaction->update([
-            'gateway_used'  => $gateway->getName(),
+            'gateway_used' => $gateway->getName(),
             'gateway_token' => $paymentResult['token'] ?? null,
             'lien_paiement' => $paymentResult['payment_url'] ?? null,
-            'expire_at'     => now()->addMinutes(
+            'expire_at' => now()->addMinutes(
                 App::environment('local', 'testing')
                     ? config('luwaas.sandbox.payment_timeout_minutes')
                     : config('luwaas.payment_timeout_minutes')
             ),
-            'statut'        => PaymentStatus::VALID,
+            'statut' => PaymentStatus::VALID,
         ]);
 
         $transaction->refresh();
@@ -170,16 +172,16 @@ class PaymentService
         }
 
         $transaction = Transaction::create([
-            'type'             => 'subscription_payment',
-            'subscription_id'  => $subscription->id,
-            'mode_paiement'    => $operateur,
-            'montant'          => $subscription->amount,
-            'statut'           => PaymentStatus::PENDING,
-            'reference'        => $this->genererReference('SUB', $subscription->proprietaire_id, $subscription->id),
+            'type' => 'subscription_payment',
+            'subscription_id' => $subscription->id,
+            'mode_paiement' => $operateur,
+            'montant' => $subscription->amount,
+            'statut' => PaymentStatus::PENDING,
+            'reference' => $this->genererReference('SUB', $subscription->proprietaire_id, $subscription->id),
             'telephone_payeur' => $telephone,
-            'ip_address'       => $ip,
+            'ip_address' => $ip,
             'date_transaction' => now(),
-            'expire_at'        => now()->addMinutes(
+            'expire_at' => now()->addMinutes(
                 App::environment('local', 'testing')
                     ? config('luwaas.sandbox.payment_timeout_minutes')
                     : config('luwaas.payment_timeout_minutes')
@@ -189,37 +191,41 @@ class PaymentService
         $gateway = $this->gatewayResolver->getActiveGateway();
         $formattedPhone = PhoneNumberFormatter::formatE164($telephone);
 
-        $paymentResult = $gateway->processPayin(
-            $subscription->amount,
-            $formattedPhone,
-            $transaction->reference,
-            $operateur
-        );
+        $options = [
+            'description' => 'Paiement abonnement Luwaas',
+            'store_tagline' => config('app.tagline', 'Gestion locative'),
+            'cancel_url' => config('app.url').'/paiement/annule',
+            'return_url' => config('app.url').'/paiement/succes',
+            'callback_url' => config('app.url').'/api/webhook/'.strtolower($gateway->getName()),
+            'channel' => $operateur,
+        ];
+        $paymentResult = $gateway->initiateCheckout($transaction, $options);
 
-        if (!$paymentResult['success']) {
+        if (! $paymentResult['success']) {
             $transaction->update(['statut' => PaymentStatus::FAILED]);
+
             return [
-                'message' => 'Erreur lors de l\'initiation du paiement : ' . $paymentResult['error'],
-                'status'  => 500,
+                'message' => 'Erreur lors de l\'initiation du paiement : '.$paymentResult['error'],
+                'status' => 500,
             ];
         }
 
         $transaction->update([
-            'gateway_used'  => $gateway->getName(),
+            'gateway_used' => $gateway->getName(),
             'gateway_token' => $paymentResult['token'] ?? null,
             'lien_paiement' => $paymentResult['payment_url'] ?? null,
-            'expire_at'     => now()->addMinutes(
+            'expire_at' => now()->addMinutes(
                 App::environment('local', 'testing')
                     ? config('luwaas.sandbox.payment_timeout_minutes')
                     : config('luwaas.payment_timeout_minutes')
             ),
-            'statut'        => PaymentStatus::VALID,
+            'statut' => PaymentStatus::VALID,
         ]);
 
         $subscription->update([
             'payment_gateway' => $gateway->getName(),
-            'payment_method'  => $operateur,
-            'gateway_token'   => $transaction->gateway_token,
+            'payment_method' => $operateur,
+            'gateway_token' => $transaction->gateway_token,
         ]);
 
         $transaction->refresh();
@@ -238,7 +244,7 @@ class PaymentService
             ->latest()
             ->first();
 
-        if (!$subscription) {
+        if (! $subscription) {
             return false;
         }
 
@@ -246,7 +252,7 @@ class PaymentService
 
         $proprietaire->update([
             'subscription_status' => PaymentStatus::SUBSCRIPTION_CANCELLED,
-            'cancelled_at'        => now(),
+            'cancelled_at' => now(),
         ]);
 
         return true;
@@ -278,18 +284,18 @@ class PaymentService
 
     public function creerSubscription(Proprietaire $proprietaire, int $planId, string $operateur): Subscription
     {
-        $plan    = Plan::findOrFail($planId);
+        $plan = Plan::findOrFail($planId);
         $gateway = $this->gatewayResolver->getActiveGateway();
 
         return Subscription::create([
             'proprietaire_id' => $proprietaire->id,
-            'plan_id'         => $plan->id,
-            'status'          => PaymentStatus::SUBSCRIPTION_PENDING,
-            'amount'          => $plan->price_xof,
+            'plan_id' => $plan->id,
+            'status' => PaymentStatus::SUBSCRIPTION_PENDING,
+            'amount' => $plan->price_xof,
             'payment_gateway' => $gateway->getName(),
-            'payment_method'  => $operateur,
-            'starts_at'       => null,
-            'ends_at'         => null,
+            'payment_method' => $operateur,
+            'starts_at' => null,
+            'ends_at' => null,
         ]);
     }
 
@@ -299,6 +305,6 @@ class PaymentService
 
     private function genererReference(string $prefix, int $contextId, int $modelId): string
     {
-        return strtoupper($prefix) . "-{$contextId}-{$modelId}-" . strtoupper(substr(uniqid(), -6));
+        return strtoupper($prefix)."-{$contextId}-{$modelId}-".strtoupper(substr(uniqid(), -6));
     }
 }

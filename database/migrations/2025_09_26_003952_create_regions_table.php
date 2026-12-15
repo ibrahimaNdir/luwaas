@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create('regions', function (Blueprint $table) {
             $table->id();
             $table->string('nom')->unique(); // ex: Dakar, Thiès
+            $table->string('code')->unique()->nullable(); // ex: DK, TH
             $table->timestamps();
         });
     }

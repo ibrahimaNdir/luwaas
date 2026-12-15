@@ -26,8 +26,6 @@ return new class extends Migration
             $table->tinyInteger('nombre_chambres');       // Ex: 2 (Sert à calculer F3)
             $table->tinyInteger('nombre_salles_de_bain'); // Ex: 1 ou 2 (Facteur de prix)
 
-
-
             $table->boolean('meuble')->default(false);
             $table->string('etat')->default('bon');
             $table->text('description')->nullable(); // Pour balcon, chauffe-eau, etc.
@@ -36,7 +34,7 @@ return new class extends Migration
             $table->integer('prix_loyer'); // Ex: 150000
 
             // --- STATUTS ---
-           $table->string('statut_occupe')->default('disponible');
+            $table->string('statut_occupe')->default('disponible');
 
             $table->enum('statut_publication', ['brouillon', 'publie'])->default('brouillon');
 

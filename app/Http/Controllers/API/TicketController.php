@@ -18,13 +18,13 @@ class TicketController extends Controller
     public function index(Request $request)
     {
         $tickets = Ticket::where('user_id', $request->user()->id)
-            ->when($request->statut, fn($q, $s) => $q->where('statut', $s))
+            ->when($request->statut, fn ($q, $s) => $q->where('statut', $s))
             ->orderBy('created_at', 'desc')
             ->paginate($request->per_page ?? 10);
 
         return response()->json([
             'success' => true,
-            'data'    => $tickets,
+            'data' => $tickets,
         ]);
     }
 
@@ -34,21 +34,21 @@ class TicketController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'sujet'   => 'required|string|max:255',
+            'sujet' => 'required|string|max:255',
             'message' => 'required|string|max:5000',
         ]);
 
         $ticket = Ticket::create([
             'user_id' => $request->user()->id,
-            'sujet'   => $validated['sujet'],
+            'sujet' => $validated['sujet'],
             'message' => $validated['message'],
-            'statut'  => 'ouvert',
+            'statut' => 'ouvert',
         ]);
 
         return response()->json([
             'success' => true,
             'message' => 'Ticket créé avec succès.',
-            'data'    => $ticket,
+            'data' => $ticket,
         ], 201);
     }
 
@@ -62,7 +62,7 @@ class TicketController extends Controller
 
         return response()->json([
             'success' => true,
-            'data'    => $ticket,
+            'data' => $ticket,
         ]);
     }
 }

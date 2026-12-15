@@ -1,17 +1,17 @@
 <?php
+
 // app/Models/User.php
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class User extends Authenticatable
 {
-   
-     use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable;
 
     protected $fillable = [
         'prenom',
@@ -27,7 +27,7 @@ class User extends Authenticatable
         'phone_verified_at',
         'phone_otp',
         'phone_otp_expires_at',
-        'otp_attempts'
+        'otp_attempts',
 
     ];
 
@@ -39,24 +39,24 @@ class User extends Authenticatable
     ];
 
     protected $casts = [
-        'is_active'           => 'boolean',
-        'profile'             => 'array',
-        'phone_verified_at'   => 'datetime',
+        'is_active' => 'boolean',
+        'profile' => 'array',
+        'phone_verified_at' => 'datetime',
         'phone_otp_expires_at' => 'datetime',
-        'otp_attempts'        => 'integer',
+        'otp_attempts' => 'integer',
     ];
 
     // 🆕 Helpers OTP
     public function hasVerifiedPhone(): bool
     {
-        return !is_null($this->phone_verified_at);
+        return ! is_null($this->phone_verified_at);
     }
 
     public function markPhoneAsVerified(): void
     {
         $this->forceFill([
-            'phone_verified_at'    => now(),
-            'phone_otp'           => null,
+            'phone_verified_at' => now(),
+            'phone_otp' => null,
             'phone_otp_expires_at' => null,
         ])->save();
     }

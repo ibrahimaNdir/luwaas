@@ -10,7 +10,6 @@ class PaiementResource extends JsonResource
     /**
      * Transform the resource into an array.
      *
-     * @param  \Illuminate\Http\Request  $request
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -29,12 +28,12 @@ class PaiementResource extends JsonResource
             'periode' => $this->periode,
             'verification_url' => $this->verification_url,
             // Relations conditionnelles (chargées uniquement si déjà eager loaded)
-            'bail' => $this->whenLoaded('bail', fn() => [
+            'bail' => $this->whenLoaded('bail', fn () => [
                 'id' => $this->bail->id,
                 'reference' => $this->bail->reference,
                 // éventuellement d'autres champs du bail si nécessaires
             ]),
-            'locataire' => $this->whenLoaded('locataire', fn() => [
+            'locataire' => $this->whenLoaded('locataire', fn () => [
                 'id' => $this->locataire->id,
                 'prenom' => $this->locataire->prenom,
                 'nom' => $this->locataire->nom,

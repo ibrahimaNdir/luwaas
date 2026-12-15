@@ -44,7 +44,7 @@ return new class extends Migration
                 'psp_rate',
                 'operation_type_used',
                 'operator_used',
-                'gateway_used'
+                'gateway_used',
             ]);
         });
     }

@@ -30,7 +30,6 @@ class PhotoLogement extends Model
         // Résultat : http://192.168.1.2:8000/photos_logements/abc_123.jpg
     }
 
-
     // ✅ AJOUT : Pour inclure automatiquement url_complete dans le JSON
     protected $appends = ['url_complete'];
 

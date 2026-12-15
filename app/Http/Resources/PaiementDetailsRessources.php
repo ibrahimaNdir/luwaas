@@ -6,19 +6,18 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class PaiementDetailsRessources extends JsonResource
 {
-    public function toArray($request){
+    public function toArray($request)
+    {
         return [
             'logement' => [
                 //  'id'         => $this->id,
-                'periode'      => $this->periode,
-                'date echeance '      =>$this->date_echeance ,
-                'montant'   =>$this->montant_attendu,
-                'Logement'=> $this->bail->logement->numero ,
-                'type'=> $this->bail->logement->type,
-                             ],
-
+                'periode' => $this->periode,
+                'date echeance ' => $this->date_echeance,
+                'montant' => $this->montant_attendu,
+                'Logement' => $this->bail->logement->numero,
+                'type' => $this->bail->logement->type,
+            ],
 
         ];
     }
-
 }

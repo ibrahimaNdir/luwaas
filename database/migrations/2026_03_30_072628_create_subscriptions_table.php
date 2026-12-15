@@ -12,36 +12,35 @@ return new class extends Migration
             $table->id();
 
             $table->foreignId('proprietaire_id')
-                  ->constrained('proprietaires')
-                  ->onDelete('cascade');
+                ->constrained('proprietaires')
+                ->onDelete('cascade');
 
             $table->foreignId('plan_id')
-                  ->constrained('plans')
-                  ->onDelete('restrict');
+                ->constrained('plans')
+                ->onDelete('restrict');
 
             $table->enum('status', [
-                'pending',    
+                'pending',
                 'active',
                 'cancelled',
-                'expired'
+                'expired',
+                'free_trial',
             ])->default('pending'); // ✅ default = pending
 
             $table->enum('payment_gateway', [
-                'paydunya'   // aujourd'hui seulement PayDunya, extensible demain
+                'paydunya',   // aujourd'hui seulement PayDunya, extensible demain
             ])->default('paydunya');
 
             $table->enum('payment_method', [
                 'wave',
                 'orange_money',
                 'free_money',
-                'card'
+                'card',
             ])->nullable(); // nullable car connu seulement après paiement
 
             $table->string('paydunya_token')->nullable()->unique(); // ✅ pour le webhook IPN
             $table->string('transaction_ref')->nullable();
             $table->decimal('amount', 10, 2);
-
-           
 
             $table->timestamp('starts_at')->nullable();
             $table->timestamp('ends_at')->nullable();

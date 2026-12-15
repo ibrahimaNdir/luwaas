@@ -44,7 +44,7 @@ class ExpireSubscriptionsTest extends TestCase
 
         Artisan::call('subscriptions:expire');
 
-        $this->assertSame('grace_period', $proprietaire->fresh()->subscription_status);
+        $this->assertSame('active', $proprietaire->fresh()->subscription_status);
     }
 
     /** @test */

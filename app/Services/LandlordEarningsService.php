@@ -5,16 +5,13 @@ namespace App\Services;
 use App\Models\Paiement;
 use App\Models\Proprietaire;
 use App\Models\Transaction;
-use App\Services\PspFeeService;
-use App\Services\GatewayResolver;
-use App\Models\PlatformSetting;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Collection;
 
 class LandlordEarningsService
 {
     protected $pspFeeService;
+
     protected $gatewayResolver;
 
     public function __construct(PspFeeService $pspFeeService, GatewayResolver $gatewayResolver)
@@ -27,19 +24,17 @@ class LandlordEarningsService
      * Calcule les gains d'un propriétaire pour une période donnée selon le nouveau modèle
      * où Luwaas absorbe tous les frais techniques et ne préleve que sa commission commerciale
      *
-     * @param Proprietaire $proprietaire
-     * @param Carbon|null $startDate
-     * @param Carbon|null $endDate
      * @return array Détails des gains calculés
+     *
      * @throws \Exception Si aucune méthode de versement par défaut n'est configurée
      */
     public function calculateEarnings(Proprietaire $proprietaire, ?Carbon $startDate = null, ?Carbon $endDate = null): array
     {
         // Période par défaut : mois en cours
-        if (!$startDate) {
+        if (! $startDate) {
             $startDate = Carbon::now()->startOfMonth();
         }
-        if (!$endDate) {
+        if (! $endDate) {
             $endDate = Carbon::now()->endOfMonth();
         }
 
@@ -48,12 +43,12 @@ class LandlordEarningsService
         $paiements = Paiement::whereHas('bail.logement.propriete', function ($query) use ($proprietaire) {
             $query->where('proprietaire_id', $proprietaire->id);
         })
-        ->where('statut', 'payé')
-        ->whereBetween('date_paiement', [$startDate, $endDate])
-        ->with(['transactions' => function ($query) {
-            $query->where('statut', 'payé'); // Seulement les transactions réussies
-        }])
-        ->get();
+            ->where('statut', 'payé')
+            ->whereBetween('date_paiement', [$startDate, $endDate])
+            ->with(['transactions' => function ($query) {
+                $query->where('statut', 'payé'); // Seulement les transactions réussies
+            }])
+            ->get();
 
         $grossAmount = 0;
         $totalPayinFeeExpected = 0;
@@ -67,8 +62,9 @@ class LandlordEarningsService
             // On suppose une transaction réussie par paiement (validée dans le flujo de paiement)
             $transaction = $paiement->transactions->first();
 
-            if (!$transaction) {
+            if (! $transaction) {
                 Log::warning("Aucune transaction trouvée pour le paiement {$paiement->id}");
+
                 continue;
             }
 
@@ -89,7 +85,7 @@ class LandlordEarningsService
                 $totalPayinFeeExpected += $payinFeeExpected;
                 $weightedPayinRateSum += $amount * $payinFeeData['rate_percent']; // Somme de (montant * taux)
             } catch (\Exception $e) {
-                Log::error("Impossible de déterminer le taux de frais payin pour la transaction {$transaction->id}: " . $e->getMessage());
+                Log::error("Impossible de déterminer le taux de frais payin pour la transaction {$transaction->id}: ".$e->getMessage());
                 // En cas d'erreur, on considère 0% de frais (à améliorer selon les exigences produit)
                 $payinFeeExpected = 0;
             }
@@ -97,7 +93,7 @@ class LandlordEarningsService
 
         // Vérifier que tous les gateways utilisés sont les mêmes (requis par la contrainte d'unicité des payouts)
         if (count(array_unique($gatewaysUsed)) > 1) {
-            Log::warning("Plusieurs gateways détectés pour les transactions du propriétaire {$proprietaire->id} sur la période: " . implode(', ', array_unique($gatewaysUsed)) . ". Utilisation du premier gateway trouvé.");
+            Log::warning("Plusieurs gateways détectés pour les transactions du propriétaire {$proprietaire->id} sur la période: ".implode(', ', array_unique($gatewaysUsed)).'. Utilisation du premier gateway trouvé.');
         }
 
         // Calculer la commission commerciale Luwaas : 6% du brut avec seuil minimum de 6 000 FCFA
@@ -112,7 +108,7 @@ class LandlordEarningsService
             ->where('is_active', true)
             ->first();
 
-        if (!$defaultPayoutMethod) {
+        if (! $defaultPayoutMethod) {
             throw new \Exception("Aucune méthode de versement par défaut active configurée pour le propriétaire {$proprietaire->id}");
         }
 
@@ -133,7 +129,7 @@ class LandlordEarningsService
             );
             $payoutFeeExpected = $this->pspFeeService->calculateExpectedPspFee($netAmountToOwner, $payoutFeeData);
         } catch (\Exception $e) {
-            Log::error("Impossible de déterminer le taux de frais de versement pour le versement: " . $e->getMessage());
+            Log::error('Impossible de déterminer le taux de frais de versement pour le versement: '.$e->getMessage());
             $payoutFeeExpected = 0;
             $payoutFeeData = ['rate_percent' => 0.0, 'fixed_fee' => 0.0];
         }
@@ -174,8 +170,7 @@ class LandlordEarningsService
     /**
      * Crée un enregistrement de versement en attente basé sur le calcul des gains
      *
-     * @param Proprietaire $proprietaire
-     * @param array $earningsCalculation Résultat du calcul des gains
+     * @param  array  $earningsCalculation  Résultat du calcul des gains
      * @return Payout L'enregistrement de versement créé
      */
     public function createPendingPayout(Proprietaire $proprietaire, array $earningsCalculation): \App\Models\Payout
@@ -214,9 +209,9 @@ class LandlordEarningsService
             'period_start' => $earningsCalculation['period_start'],
             'period_end' => $earningsCalculation['period_end'],
             // Générer une référence unique pour ce versement
-            'reference' => 'PAYOUT-' . strtoupper($proprietaire->id) . '-' .
-                         $earningsCalculation['period_start'] . '-' .
-                         $earningsCalculation['period_end'] . '-' .
+            'reference' => 'PAYOUT-'.strtoupper($proprietaire->id).'-'.
+                         $earningsCalculation['period_start'].'-'.
+                         $earningsCalculation['period_end'].'-'.
                          strtoupper(substr(uniqid(), -6)),
         ]);
     }
@@ -224,9 +219,6 @@ class LandlordEarningsService
     /**
      * Déclenche le calcul de versement pour le propriétaire associé à un paiement
      * Cette méthode vérifie s'il y a des gains à verser et crée un enregistrement de versement en attente
-     *
-     * @param Paiement $paiement
-     * @return void
      */
     public function triggerPayoutCalculation(Paiement $paiement): void
     {

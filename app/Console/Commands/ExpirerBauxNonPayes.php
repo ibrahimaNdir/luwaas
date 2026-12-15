@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Log;
 class ExpirerBauxNonPayes extends Command
 {
     protected $signature = 'baux:expirer-non-payes';
+
     protected $description = 'Expire les baux en attente de paiement depuis plus de 7 jours et libère le logement';
 
     public function handle()

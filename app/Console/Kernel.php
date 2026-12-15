@@ -16,7 +16,6 @@ class Kernel extends ConsoleKernel
             ->dailyAt('06:00')
             ->timezone('Africa/Dakar');
 
-
         $schedule->command('luwaas:rappel-fin-bail')
             ->dailyAt('08:00')
             ->timezone('Africa/Dakar');
@@ -34,7 +33,6 @@ class Kernel extends ConsoleKernel
         $schedule->command('luwaas:rappel-debut-bail')
             ->dailyAt('00:00')
             ->timezone('Africa/Dakar');
-
 
         $schedule->command('subscriptions:expire')
             ->dailyAt('00:30')
@@ -60,7 +58,7 @@ class Kernel extends ConsoleKernel
      */
     protected function commands(): void
     {
-        $this->load(__DIR__ . '/Commands');
+        $this->load(__DIR__.'/Commands');
 
         require base_path('routes/console.php');
     }

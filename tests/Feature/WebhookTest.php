@@ -85,7 +85,7 @@ class WebhookTest extends TestCase
             'type' => 'subscription_payment',
             'montant' => 5000,
             'statut' => 'en_attente',
-            'paydunyatoken' => 'sub-token-123',
+            'gateway_token' => 'sub-token-123',
             'payment_gateway' => 'paydunya',
             'mode_paiement' => 'wave',
         ]);
@@ -132,7 +132,9 @@ class WebhookTest extends TestCase
             'locataire_id' => 'LOC-WH1',
         ]);
 
-        $propUser = User::factory()->proprietaire()->create();
+        $propUser = User::factory()->proprietaire()->create([
+            'telephone' => '0601020304',
+        ]);
         $proprietaire = Proprietaire::create([
             'user_id' => $propUser->id,
             'proprietaire_id' => 'PROP-WH2',
@@ -192,7 +194,7 @@ class WebhookTest extends TestCase
             'type' => 'rent_payment',
             'montant' => 300000,
             'statut' => 'en_attente',
-            'paydunyatoken' => 'rent-token-123',
+            'gateway_token' => 'rent-token-123',
             'payment_gateway' => 'paydunya',
             'mode_paiement' => 'wave',
         ]);

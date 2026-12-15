@@ -13,9 +13,9 @@ class CheckPlanFeature
 
         if (! $proprietaire->canUseFeature($feature)) {
             return response()->json([
-                'message'     => "Cette fonctionnalité n'est pas disponible dans votre plan.",
-                'code'        => 'FEATURE_NOT_AVAILABLE',
-                'feature'     => $feature,
+                'message' => "Cette fonctionnalité n'est pas disponible dans votre plan.",
+                'code' => 'FEATURE_NOT_AVAILABLE',
+                'feature' => $feature,
                 'upgrade_url' => url('/plans'),
             ], 403);
         }

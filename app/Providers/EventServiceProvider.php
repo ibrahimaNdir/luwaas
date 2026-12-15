@@ -2,8 +2,22 @@
 
 namespace App\Providers;
 
-use Illuminate\Auth\Events\Registered;
-use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
+use App\Events\BailCree;
+use App\Events\BailSigne;
+use App\Events\DemandeAcceptee;
+use App\Events\DemandeAnnulee;
+use App\Events\DemandeLogementRecue;
+use App\Events\DemandeRappelJ7;
+use App\Events\DemandeRefusee;
+use App\Listeners\NotifierBailleurBailSigne;
+use App\Listeners\NotifierBailleurDemandeAnnulee;
+use App\Listeners\NotifierBailleurNouvelleDemande;
+use App\Listeners\NotifierLocataireBailCree;
+use App\Listeners\NotifierLocataireDemandeAcceptee;
+use App\Listeners\NotifierLocataireDemandeRefusee;
+use App\Listeners\NotifierRappelDemandeJ7;
+use App\Models\Propriete;
+use App\Observers\ProprieteObserver;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Event;
 
@@ -15,36 +29,32 @@ class EventServiceProvider extends ServiceProvider
      * @var array<class-string, array<int, class-string>>
      */
     protected $listen = [
-        \App\Events\DemandeLogementRecue::class => [
-            \App\Listeners\NotifierBailleurNouvelleDemande::class,
+        DemandeLogementRecue::class => [
+            NotifierBailleurNouvelleDemande::class,
         ],
-        \App\Events\DemandeAcceptee::class => [
-            \App\Listeners\NotifierLocataireDemandeAcceptee::class,
+        DemandeAcceptee::class => [
+            NotifierLocataireDemandeAcceptee::class,
         ],
-        \App\Events\DemandeRefusee::class => [
-            \App\Listeners\NotifierLocataireDemandeRefusee::class,
+        DemandeRefusee::class => [
+            NotifierLocataireDemandeRefusee::class,
         ],
-        \App\Events\DemandeAnnulee::class => [
-            \App\Listeners\NotifierBailleurDemandeAnnulee::class,
+        DemandeAnnulee::class => [
+            NotifierBailleurDemandeAnnulee::class,
         ],
-        \App\Events\BailCree::class => [
-            \App\Listeners\NotifierLocataireBailCree::class,
+        BailCree::class => [
+            NotifierLocataireBailCree::class,
         ],
-        \App\Events\BailSigne::class => [
-            \App\Listeners\NotifierBailleurBailSigne::class,
+        BailSigne::class => [
+            NotifierBailleurBailSigne::class,
         ],
-        \App\Events\DemandeRappelJ7::class => [
-            \App\Listeners\NotifierRappelDemandeJ7::class,
+        DemandeRappelJ7::class => [
+            NotifierRappelDemandeJ7::class,
         ],
-
-
-
 
     ];
 
-
     protected $observers = [
-        \App\Models\Propriete::class => \App\Observers\ProprieteObserver::class,
+        Propriete::class => ProprieteObserver::class,
     ];
 
     /**

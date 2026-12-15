@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 class NettoyerTransactionsExpirees extends Command
 {
     protected $signature = 'transactions:nettoyer';
+
     protected $description = 'Marque comme rejetées les transactions en attente dont le délai a expiré';
 
     public function handle()

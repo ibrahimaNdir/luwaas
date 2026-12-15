@@ -1,14 +1,14 @@
 <?php
 
 namespace App\Models;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 use App\Traits\Subscribable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Proprietaire extends Model
 {
-    use Subscribable   , HasFactory;
+    use HasFactory   , Subscribable;
 
     /**
      * @property string|null $subscription_status
@@ -17,7 +17,6 @@ class Proprietaire extends Model
      * @property Carbon|null $subscription_ends_at
      * @property Carbon|null $cancelled_at
      */
-
     protected $fillable = [
         'user_id',
         'proprietaire_id',
@@ -33,10 +32,10 @@ class Proprietaire extends Model
     ];
 
     protected $casts = [
-        'is_actif'             => 'boolean',
-        'cni'                  => 'encrypted',
+        'is_actif' => 'boolean',
+        'cni' => 'encrypted',
         'subscription_ends_at' => 'datetime', // ✅ obligatoire pour isPast()
-        'cancelled_at'         => 'datetime', // ✅ ajout
+        'cancelled_at' => 'datetime', // ✅ ajout
     ];
 
     // ─── Relations ───────────────────────────
@@ -63,7 +62,6 @@ class Proprietaire extends Model
             ->latest();                     // ✅ ajout
     }
 
-
     public function logements()
     {
         return $this->hasManyThrough(
@@ -73,7 +71,6 @@ class Proprietaire extends Model
             'propriete_id',    // FK sur logements
         );
     }
-
 
     public function locataires()
     {

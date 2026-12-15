@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class AdminSubscriptionStoreRequest extends FormRequest
@@ -18,21 +19,21 @@ class AdminSubscriptionStoreRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
         return [
-            'slug'             => 'required|string|unique:plans,slug',
-            'name'             => 'required|string',
-            'tier'             => 'required|string',
-            'billing_cycle'    => 'nullable|string|in:monthly,yearly',
-            'price_base_xof'   => 'required|numeric|min:0',
+            'slug' => 'required|string|unique:plans,slug',
+            'name' => 'required|string',
+            'tier' => 'required|string',
+            'billing_cycle' => 'nullable|string|in:monthly,yearly',
+            'price_base_xof' => 'required|numeric|min:0',
             'price_per_property_xof' => 'required|numeric|min:0',
-            'price_xof'        => 'required|numeric|min:0',
+            'price_xof' => 'required|numeric|min:0',
             'publications_max' => 'nullable|integer',
-            'features'         => 'sometimes|array',
-            'is_active'        => 'sometimes|boolean',
+            'features' => 'sometimes|array',
+            'is_active' => 'sometimes|boolean',
         ];
     }
 }

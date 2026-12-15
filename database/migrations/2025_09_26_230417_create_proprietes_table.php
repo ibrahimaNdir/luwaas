@@ -34,15 +34,11 @@ return new class extends Migration
 
             // Infos générales sur la propriété
             $table->string('titre'); // ex: "Immeuble Médina"
-            $table->enum('type', ['maison','immeuble', 'villa'])->default('maison');
+            $table->enum('type', ['maison', 'immeuble', 'villa'])->default('maison');
             $table->string('adresse')->nullable(); // optionnel : adresse postale complète
             $table->string('description')->nullable();
 
-
-
-
             // Coordonnées géographiques pour géolocalisation précise
-
 
             $table->timestamps();
         });

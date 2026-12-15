@@ -1,8 +1,8 @@
 <?php
 
 namespace App\Models;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Locataire extends Model
@@ -13,11 +13,11 @@ class Locataire extends Model
     {
         static::creating(function (self $locataire): void {
             if (blank($locataire->locataire_id) && $locataire->user_id) {
-                $locataire->locataire_id = 'LOC-' . str_pad((string) $locataire->user_id, 5, '0', STR_PAD_LEFT);
+                $locataire->locataire_id = 'LOC-'.str_pad((string) $locataire->user_id, 5, '0', STR_PAD_LEFT);
             }
         });
     }
-    
+
     protected $fillable = [
         'user_id',
         'locataire_id',
@@ -30,11 +30,11 @@ class Locataire extends Model
     ];
 
     protected $casts = [
-        'is_actif'                   => 'boolean',
-        'score_fiabilite'            => 'integer',
-        'total_paiements_en_ligne'   => 'integer',
-        'total_paiements_a_temps'    => 'integer',
-        'total_paiements_en_retard'  => 'integer',
+        'is_actif' => 'boolean',
+        'score_fiabilite' => 'integer',
+        'total_paiements_en_ligne' => 'integer',
+        'total_paiements_a_temps' => 'integer',
+        'total_paiements_en_retard' => 'integer',
     ];
 
     /**
@@ -42,11 +42,11 @@ class Locataire extends Model
      */
     public function scoreLabel(): string
     {
-        return match(true) {
+        return match (true) {
             $this->score_fiabilite >= 90 => 'Excellent',
             $this->score_fiabilite >= 75 => 'Bon',
             $this->score_fiabilite >= 50 => 'Moyen',
-            default                      => 'Insuffisant',
+            default => 'Insuffisant',
         };
     }
 
@@ -60,7 +60,7 @@ class Locataire extends Model
         return $this->hasManyThrough(Proprietaire::class, Bail::class);
     }
 
-    public function baux()  
+    public function baux()
     {
         return $this->hasMany(Bail::class);
     }

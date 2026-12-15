@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Bail;
 use App\Services\NotificationService;
 use Carbon\Carbon;
+use Illuminate\Console\Command;
 
 class RappelFinBail extends Command
 {
@@ -46,17 +46,17 @@ class RappelFinBail extends Command
         $count = 0;
 
         foreach ($baux as $bail) {
-            $logementInfo = $bail->logement 
-                ? "{$bail->logement->typelogement} {$bail->logement->numero}" 
-                : "votre logement";
+            $logementInfo = $bail->logement
+                ? "{$bail->logement->typelogement} {$bail->logement->numero}"
+                : 'votre logement';
 
             // Notifier le LOCATAIRE
             if ($bail->locataire && $bail->locataire->user) {
                 $this->notificationService->sendToUser(
                     $bail->locataire->user,
-                    "⚠️ Bail bientôt expiré",
+                    '⚠️ Bail bientôt expiré',
                     "Votre bail pour {$logementInfo} expire le {$bail->date_fin}. Pensez à renouveler ou contacter votre propriétaire.",
-                    "fin_bail_proche",
+                    'fin_bail_proche',
                     [
                         'bail_id' => (string) $bail->id,
                         'date_fin' => $bail->date_fin,
@@ -69,15 +69,15 @@ class RappelFinBail extends Command
 
             // Notifier le BAILLEUR
             if ($bail->proprietaire && $bail->proprietaire->user) {
-                $locataireNom = $bail->locataire->user 
-                    ? ucfirst($bail->locataire->user->prenom) . ' ' . ucfirst($bail->locataire->user->nom)
+                $locataireNom = $bail->locataire->user
+                    ? ucfirst($bail->locataire->user->prenom).' '.ucfirst($bail->locataire->user->nom)
                     : 'Votre locataire';
 
                 $this->notificationService->sendToUser(
                     $bail->proprietaire->user,
-                    "⚠️ Bail bientôt expiré",
+                    '⚠️ Bail bientôt expiré',
                     "Le bail de {$locataireNom} pour {$logementInfo} expire le {$bail->date_fin}. Pensez au renouvellement.",
-                    "fin_bail_proche_bailleur",
+                    'fin_bail_proche_bailleur',
                     [
                         'bail_id' => (string) $bail->id,
                         'date_fin' => $bail->date_fin,
@@ -90,6 +90,7 @@ class RappelFinBail extends Command
         }
 
         $this->info("✅ {$count} notifications de fin de bail envoyées.");
+
         return 0;
     }
 }

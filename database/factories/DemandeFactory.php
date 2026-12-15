@@ -9,7 +9,7 @@ use App\Models\Proprietaire;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Demande>
+ * @extends Factory<Demande>
  */
 class DemandeFactory extends Factory
 {
@@ -18,20 +18,20 @@ class DemandeFactory extends Factory
     public function definition(): array
     {
         return [
-            'logement_id'     => Logement::factory(),
-            'locataire_id'    => Locataire::factory(),
+            'logement_id' => Logement::factory(),
+            'locataire_id' => Locataire::factory(),
             'proprietaire_id' => Proprietaire::factory()->withActiveSubscription(),
-            'status'          => 'en_attente',
-            'date_demande'    => now(),
-            'rappel_envoye'   => false,
+            'status' => 'en_attente',
+            'date_demande' => now(),
+            'rappel_envoye' => false,
         ];
     }
 
     public function acceptee(): static
     {
         return $this->state(fn (array $attributes) => [
-            'status'          => 'acceptee',
-            'date_acceptation'=> now(),
+            'status' => 'acceptee',
+            'date_acceptation' => now(),
         ]);
     }
 

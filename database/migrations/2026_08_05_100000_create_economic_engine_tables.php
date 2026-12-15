@@ -15,7 +15,6 @@ return new class extends Migration
             $table->decimal('solde_credit', 15, 2)->default(0);
         });
 
-
         // 3. Table des configurations système
         Schema::create('system_settings', function (Blueprint $table) {
             $table->id();
@@ -30,7 +29,6 @@ return new class extends Migration
         Schema::table('proprietaires', function (Blueprint $table) {
             $table->dropColumn(['payout_channel', 'payout_phone', 'solde_credit']);
         });
-
 
         Schema::dropIfExists('system_settings');
     }

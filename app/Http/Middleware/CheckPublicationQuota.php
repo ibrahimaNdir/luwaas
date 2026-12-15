@@ -30,6 +30,7 @@ class CheckPublicationQuota
         // Si on ne publie pas → laisser passer directement
         if ($request->input('statut_publication') !== 'publie') {
             Log::info('CheckPublicationQuota: Not publishing, letting request through');
+
             return $next($request);
         }
 
@@ -37,9 +38,10 @@ class CheckPublicationQuota
 
         if (! $proprietaire) {
             Log::warning('CheckPublicationQuota: No proprietaire found for user');
+
             return response()->json([
                 'message' => 'Profil propriétaire introuvable.',
-                'code'    => 'UNAUTHORIZED',
+                'code' => 'UNAUTHORIZED',
             ], 401);
         }
 
@@ -47,7 +49,7 @@ class CheckPublicationQuota
         $plan = $proprietaire->resolvedPlan();
         $publishedCount = $proprietaire->logements()
             ->where('statut_publication', 'publie')
-            ->whereDoesntHave('bails', fn ($q) => $q->where('status', 'actif'))
+            ->whereDoesntHave('baux', fn ($q) => $q->where('status', 'actif'))
             ->count();
 
         Log::debug('CheckPublicationQuota: Debug info', [
@@ -56,6 +58,7 @@ class CheckPublicationQuota
             'publishedCount' => $publishedCount,
             'canPublishLogement' => $proprietaire->canPublishLogement(),
             'hasActiveSubscription' => $proprietaire->hasActiveSubscription(),
+            'allow' => $publishedCount < ($plan->publications_max ?? 0),
         ]);
 
         // Cas 1 : Abonnement actif (Starter ou Pro) → vérifier seulement le quota du plan
@@ -65,31 +68,33 @@ class CheckPublicationQuota
             if (! $proprietaire->canPublishLogement()) {
                 Log::warning('CheckPublicationQuota: User has reached publish limit');
 
-                $message = 'Vous avez atteint la limite de publications de votre plan ' . ucfirst($proprietaire->plan) . '.';
+                $message = 'Vous avez atteint la limite de publications de votre plan '.ucfirst($proprietaire->plan).'.';
                 if ($proprietaire->plan === 'starter') {
                     $message .= ' Passez au plan Pro pour publier davantage.';
                 }
 
                 return response()->json([
-                    'message'     => $message,
-                    'code'        => 'PUBLISH_LIMIT_REACHED',
+                    'message' => $message,
+                    'code' => 'PUBLISH_LIMIT_REACHED',
                     'upgrade_url' => ($proprietaire->plan === 'starter') ? url('/plans') : null,
-                    'limits'      => $proprietaire->planLimits(),
+                    'limits' => $proprietaire->planLimits(),
                 ], 403);
             }
 
             Log::info('CheckPublicationQuota: User can publish, letting request through');
+
             return $next($request);
         }
 
         // Cas 2 : Aucun abonnement actif → blocage de publication
         Log::warning('CheckPublicationQuota: No active subscription, blocking publication');
+
         return response()->json([
-            'message'          => 'Vous n\'avez pas d\'abonnement actif pour publier des logements. ',
-            'code'             => 'NO_ACTIVE_SUBSCRIPTION',
+            'message' => 'Vous n\'avez pas d\'abonnement actif pour publier des logements. ',
+            'code' => 'NO_ACTIVE_SUBSCRIPTION',
             'upgrade_required' => true,
-            'upgrade_url'      => url('/plans'),
-            'limits'           => $proprietaire->planLimits(),
+            'upgrade_url' => url('/plans'),
+            'limits' => $proprietaire->planLimits(),
         ], 403);
     }
 }

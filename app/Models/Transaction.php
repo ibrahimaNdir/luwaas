@@ -1,7 +1,6 @@
 <?php
 
 namespace App\Models;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 use Illuminate\Database\Eloquent\Model;
 
@@ -24,11 +23,10 @@ class Transaction extends Model
         'date_transaction',
     ];
 
-
     protected $casts = [
-        'metadata'         => 'array',
+        'metadata' => 'array',
         'date_transaction' => 'datetime',
-        'expire_at'        => 'datetime',
+        'expire_at' => 'datetime',
     ];
 
     public function paiement()

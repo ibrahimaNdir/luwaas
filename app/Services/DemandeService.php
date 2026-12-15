@@ -2,6 +2,11 @@
 
 namespace App\Services;
 
+use App\Events\DemandeAcceptee;
+use App\Events\DemandeAnnulee;
+use App\Events\DemandeLogementRecue;
+use App\Events\DemandeNonAboutie;
+use App\Events\DemandeRefusee;
 use App\Models\Demande;
 use App\Models\Logement;
 
@@ -32,14 +37,14 @@ class DemandeService
     public function creer(Logement $logement, int $locataireId): Demande
     {
         $demande = Demande::create([
-            'logement_id'     => $logement->id,
-            'locataire_id'    => $locataireId,
+            'logement_id' => $logement->id,
+            'locataire_id' => $locataireId,
             'proprietaire_id' => $logement->propriete->proprietaire->id,
-            'date_demande'    => now(),
-            'status'          => 'en_attente',
+            'date_demande' => now(),
+            'status' => 'en_attente',
         ]);
 
-        event(new \App\Events\DemandeLogementRecue($demande));
+        event(new DemandeLogementRecue($demande));
 
         return $demande;
     }
@@ -61,17 +66,17 @@ class DemandeService
     public function accepter(Demande $demande): void
     {
         $demande->update([
-            'status'           => 'acceptee',
+            'status' => 'acceptee',
             'date_acceptation' => now(),
         ]);
 
-        event(new \App\Events\DemandeAcceptee($demande));
+        event(new DemandeAcceptee($demande));
     }
 
-    public function refuser(Demande $demande, string $motif = null): void
+    public function refuser(Demande $demande, ?string $motif = null): void
     {
         $updateData = [
-            'status'    => 'refusee',
+            'status' => 'refusee',
             'date_refus' => now(),
         ];
 
@@ -82,7 +87,7 @@ class DemandeService
 
         $demande->update($updateData);
 
-        event(new \App\Events\DemandeRefusee($demande));
+        event(new DemandeRefusee($demande));
     }
 
     // ═══════════════════════════════════════════
@@ -104,9 +109,8 @@ class DemandeService
 
         $demande->update(['status' => 'annulee']);
 
-        event(new \App\Events\DemandeAnnulee($demande, $ancienStatus));
+        event(new DemandeAnnulee($demande, $ancienStatus));
     }
-
 
     public function marquerNonAboutie(Demande $demande): void
     {
@@ -115,11 +119,11 @@ class DemandeService
         }
 
         $demande->update([
-            'status'           => 'non_aboutie',
+            'status' => 'non_aboutie',
             'date_non_aboutie' => now(),
         ]);
 
-        event(new \App\Events\DemandeNonAboutie($demande));
+        event(new DemandeNonAboutie($demande));
     }
 
     public function refuserAutomatiquementApresBail(int $logementId, int $bailCreeDemandeId): void
@@ -131,11 +135,11 @@ class DemandeService
 
         foreach ($demandes as $demande) {
             $demande->update([
-                'status'      => 'refusee',
-                'date_refus'   => now(),
+                'status' => 'refusee',
+                'date_refus' => now(),
             ]);
 
-            event(new \App\Events\DemandeRefusee($demande));
+            event(new DemandeRefusee($demande));
         }
     }
 }

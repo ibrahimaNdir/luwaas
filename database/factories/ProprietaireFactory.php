@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Proprietaire>
+ * @extends Factory<Proprietaire>
  */
 class ProprietaireFactory extends Factory
 {
@@ -20,16 +20,17 @@ class ProprietaireFactory extends Factory
      */
     public function definition(): array
     {
+        $user = User::factory()->proprietaire()->create();
+
         return [
-            'user_id'             => User::factory()->proprietaire(),
-            'proprietaire_id'     => 'PROP-' . fake()->unique()->numberBetween(10000, 99999),
-            'is_actif'             => true,
-            'subscription_status'  => 'pending_plan',
-            'trial_ends_at'       => null,
-            'plan'                => 'starter',
-            'billing_cycle'       => null,
+            'user_id' => $user->id,
+            'proprietaire_id' => 'PROP-'.fake()->unique()->numberBetween(10000, 99999),
+            'is_actif' => true,
+            'subscription_status' => 'pending_plan',
+            'plan' => 'starter',
+            'billing_cycle' => null,
             'subscription_ends_at' => null,
-            'cancelled_at'        => null,
+            'cancelled_at' => null,
         ];
     }
 
@@ -42,9 +43,9 @@ class ProprietaireFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'subscription_status' => 'trial',
-            'plan'                => 'starter',
-            'billing_cycle'       => 'monthly',
-            'trial_ends_at'       => now()->addDays($days),
+            'plan' => 'starter',
+            'billing_cycle' => 'monthly',
+            'trial_ends_at' => now()->addDays($days),
         ]);
     }
 
@@ -56,9 +57,9 @@ class ProprietaireFactory extends Factory
     public function withActiveSubscription(string $plan = 'starter', string $cycle = 'monthly'): static
     {
         return $this->state(fn (array $attributes) => [
-            'subscription_status'  => 'active',
-            'plan'                 => $plan,
-            'billing_cycle'        => $cycle,
+            'subscription_status' => 'active',
+            'plan' => $plan,
+            'billing_cycle' => $cycle,
             'subscription_ends_at' => now()->addMonth(),
         ]);
     }
@@ -72,9 +73,9 @@ class ProprietaireFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'subscription_status' => 'trial',
-            'plan'                => 'starter',
-            'billing_cycle'       => 'monthly',
-            'trial_ends_at'       => now()->subDays(1),
+            'plan' => 'starter',
+            'billing_cycle' => 'monthly',
+            'trial_ends_at' => now()->subDays(1),
         ]);
     }
 
@@ -86,9 +87,9 @@ class ProprietaireFactory extends Factory
     public function withExpiredSubscription(): static
     {
         return $this->state(fn (array $attributes) => [
-            'subscription_status'  => 'expired',
-            'plan'                 => 'starter',
-            'billing_cycle'        => 'monthly',
+            'subscription_status' => 'expired',
+            'plan' => 'starter',
+            'billing_cycle' => 'monthly',
             'subscription_ends_at' => now()->subDays(1),
         ]);
     }
@@ -102,10 +103,10 @@ class ProprietaireFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'subscription_status' => 'cancelled',
-            'plan'                 => 'starter',
-            'billing_cycle'        => 'monthly',
+            'plan' => 'starter',
+            'billing_cycle' => 'monthly',
             'subscription_ends_at' => now()->subDays(1),
-            'cancelled_at'        => now()->subDays(1),
+            'cancelled_at' => now()->subDays(1),
         ]);
     }
 }

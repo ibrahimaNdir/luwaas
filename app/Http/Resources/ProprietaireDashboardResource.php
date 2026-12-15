@@ -21,24 +21,26 @@ class ProprietaireDashboardResource extends JsonResource
             ],
             'stats_mois_en_cours' => [
                 'mois' => $this['stats_mois_en_cours']['mois'] ?? null,
-                'revenus_recus' => (int)($this['stats_mois_en_cours']['revenus_recus'] ?? 0),
-                'paiements_attendus' => (int)($this['stats_mois_en_cours']['paiements_attendus'] ?? 0),
-                'revenus_potentiels' => (int)($this['stats_mois_en_cours']['revenus_potentiels'] ?? 0),
-                'paiements_en_retard' => (int)($this['stats_mois_en_cours']['paiements_en_retard'] ?? 0),
-                'taux_recouvrement' => (float)($this['stats_mois_en_cours']['taux_recouvrement'] ?? 0.0),
-                'loyers_manuels_du_mois' => (int)($this['stats_mois_en_cours']['loyers_manuels_du_mois'] ?? 0),
-                'afficher_alerte_retention' => (bool)($this['stats_mois_en_cours']['afficher_alerte_retention'] ?? false),
+                'revenus_recus' => (int) ($this['stats_mois_en_cours']['revenus_recus'] ?? 0),
+                'paiements_attendus' => (int) ($this['stats_mois_en_cours']['paiements_attendus'] ?? 0),
+                'revenus_potentiels' => (int) ($this['stats_mois_en_cours']['revenus_potentiels'] ?? 0),
+                'paiements_en_retard' => (int) ($this['stats_mois_en_cours']['paiements_en_retard'] ?? 0),
+                'taux_recouvrement' => (float) ($this['stats_mois_en_cours']['taux_recouvrement'] ?? 0.0),
+                'loyers_manuels_du_mois' => (int) ($this['stats_mois_en_cours']['loyers_manuels_du_mois'] ?? 0),
+                'afficher_alerte_retention' => (bool) ($this['stats_mois_en_cours']['afficher_alerte_retention'] ?? false),
             ],
             'subscription' => isset($this['subscription'])
                 ? [
-                    'plan' => $this['subscription']['plan'],
-                    'status' => $this['subscription']['status'],
-                    'message' => $this['subscription']['message'],
-                    'limits' => $this['subscription']['limits'],
-                    'is_pro' => $this['subscription']['is_pro'],
-                    'can_publish' => $this['subscription']['can_publish'],
+                    'plan' => $this['subscription']['plan'] ?? null,
+                    'status' => $this['subscription']['status'] ?? null,
+                    'message' => $this['subscription']['message'] ?? null,
+                    'limits' => $this['subscription']['limits'] ?? null,
+                    'is_pro' => $this['subscription']['is_pro'] ?? false,
+                    'can_publish' => $this['subscription']['can_publish'] ?? false,
                 ]
                 : null,
+            'comparaison' => $this['comparaison'] ?? [],
+            'reference' => $this['reference'] ?? null,
         ];
     }
 }

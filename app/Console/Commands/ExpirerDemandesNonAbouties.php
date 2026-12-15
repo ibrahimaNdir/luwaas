@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 class ExpirerDemandesNonAbouties extends Command
 {
     protected $signature = 'demandes:expirer-non-abouties';
+
     protected $description = 'Rappel à J+7 et clôture en non_aboutie à J+14 les demandes acceptées sans bail';
 
     public function handle(DemandeService $demandeService)
@@ -33,7 +34,7 @@ class ExpirerDemandesNonAbouties extends Command
             $demandeService->marquerNonAboutie($demande);
         }
 
-        $this->info(count($aRappeler) . " rappel(s) envoyé(s), " . count($aExpirer) . " demande(s) clôturée(s) en non_aboutie.");
-        Log::info("CRON Luwaas : " . count($aRappeler) . " rappels J+7, " . count($aExpirer) . " demandes non abouties.");
+        $this->info(count($aRappeler).' rappel(s) envoyé(s), '.count($aExpirer).' demande(s) clôturée(s) en non_aboutie.');
+        Log::info('CRON Luwaas : '.count($aRappeler).' rappels J+7, '.count($aExpirer).' demandes non abouties.');
     }
 }

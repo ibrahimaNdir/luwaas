@@ -25,7 +25,7 @@ class BailController extends Controller
     {
         $proprietaireId = $request->user()->proprietaire->id ?? null;
 
-        if (!$proprietaireId) {
+        if (! $proprietaireId) {
             return response()->json(['message' => 'Non autorisé.'], 403);
         }
 
@@ -38,7 +38,6 @@ class BailController extends Controller
 
         $bail = $this->bailService->creerBail($demande, $request->validated());
 
-        
         $montantTotalSignature = $bail->montant_caution_signature + $bail->montant_loyer;
         $periode = Carbon::parse($bail->date_debut)->isoFormat('MMMM YYYY');
 
@@ -46,17 +45,17 @@ class BailController extends Controller
             'success' => true,
             'message' => 'Bail créé avec succès. Le locataire a été notifié.',
             'bail' => [
-                'id'                      => $bail->id,
-                'statut'                  => $bail->statut,
-                'demande_id'              => $demande->id,
+                'id' => $bail->id,
+                'statut' => $bail->statut,
+                'demande_id' => $demande->id,
                 'montant_total_signature' => $montantTotalSignature,
-                'periode_couverte'        => $periode,
+                'periode_couverte' => $periode,
                 'details' => [
-                    'caution'       => $bail->montant_caution_total,
+                    'caution' => $bail->montant_caution_total,
                     'premier_loyer' => $bail->montant_loyer,
                 ],
                 'date_limite_paiement' => now()->addDays(7)->format('Y-m-d'),
-            ]
+            ],
         ], 201);
     }
 
@@ -68,7 +67,7 @@ class BailController extends Controller
     {
         $locataireId = $request->user()->locataire->id ?? null;
 
-        if (!$locataireId) {
+        if (! $locataireId) {
             return response()->json(['message' => 'Non autorisé.'], 403);
         }
 
@@ -77,36 +76,36 @@ class BailController extends Controller
             ->where('statut', 'en_attente_paiement')
             ->first();
 
-        if (!$bail) {
+        if (! $bail) {
             return response()->json(['message' => 'Aucun bail en attente de signature.'], 404);
         }
 
         return response()->json([
             'bail' => [
-                'id'      => $bail->id,
+                'id' => $bail->id,
                 'logement' => [
-                    'type'    => $bail->logement->typelogement ?? '',
-                    'numero'  => $bail->logement->numero ?? '',
+                    'type' => $bail->logement->typelogement ?? '',
+                    'numero' => $bail->logement->numero ?? '',
                     'adresse' => $bail->logement->propriete->adresse ?? '',
                 ],
                 'bailleur' => [
-                    'nom'       => $bail->logement->propriete->proprietaire->user->nom ?? '',
-                    'prenom'    => $bail->logement->propriete->proprietaire->user->prenom ?? '',
+                    'nom' => $bail->logement->propriete->proprietaire->user->nom ?? '',
+                    'prenom' => $bail->logement->propriete->proprietaire->user->prenom ?? '',
                     'telephone' => $bail->logement->propriete->proprietaire->user->telephone ?? '',
                 ],
                 'finances' => [
                     'loyer_mensuel' => $bail->montant_loyer,
-                    'charges'       => $bail->charges_mensuelles,
-                    'caution'       => $bail->montant_caution_total,
+                    'charges' => $bail->charges_mensuelles,
+                    'caution' => $bail->montant_caution_total,
                     'total_a_payer' => $bail->montant_caution_signature + $bail->montant_loyer,
                 ],
                 'dates' => [
-                    'debut'      => $bail->date_debut,
-                    'fin'        => $bail->date_fin,
+                    'debut' => $bail->date_debut,
+                    'fin' => $bail->date_fin,
                     'duree_mois' => Carbon::parse($bail->date_debut)->diffInMonths($bail->date_fin),
                 ],
                 'conditions_speciales' => $bail->conditions_speciales,
-            ]
+            ],
         ]);
     }
 
@@ -118,12 +117,12 @@ class BailController extends Controller
     {
         $proprietaireId = $request->user()->proprietaire->id ?? null;
 
-        if (!$proprietaireId) {
+        if (! $proprietaireId) {
             return response()->json(['message' => 'Non autorisé.'], 403);
         }
 
         $baux = Bail::with(['locataire.user', 'logement'])
-            ->whereHas('logement.propriete', fn($q) => $q->where('proprietaire_id', $proprietaireId))
+            ->whereHas('logement.propriete', fn ($q) => $q->where('proprietaire_id', $proprietaireId))
             ->orderByDesc('created_at')
             ->get();
 
@@ -134,7 +133,7 @@ class BailController extends Controller
     {
         $locataireId = $request->user()->locataire->id ?? null;
 
-        if (!$locataireId) {
+        if (! $locataireId) {
             return response()->json(['message' => 'Non autorisé.'], 403);
         }
 
@@ -151,7 +150,7 @@ class BailController extends Controller
         $bail = Bail::with(['locataire.user', 'logement.propriete.proprietaire.user', 'paiements'])
             ->findOrFail($id);
 
-        if (!$this->bailService->verifierAcces($bail, auth()->id())) {
+        if (! $this->bailService->verifierAcces($bail, auth()->id())) {
             return response()->json(['message' => 'Non autorisé.'], 403);
         }
 
@@ -167,7 +166,7 @@ class BailController extends Controller
         $bail = Bail::with(['locataire.user', 'logement.propriete.proprietaire.user'])
             ->findOrFail($bailId);
 
-        if (!$this->bailService->verifierAcces($bail, auth()->id())) {
+        if (! $this->bailService->verifierAcces($bail, auth()->id())) {
             return response()->json(['message' => 'Non autorisé.'], 403);
         }
 
@@ -175,8 +174,8 @@ class BailController extends Controller
             return response()->json(['message' => 'Le bail doit être signé pour télécharger le PDF.'], 422);
         }
 
-        return PDF::loadView('bail_pdf', compact('bail'))
-            ->download('Contrat_Location_' . $bail->id . '.pdf');
+        return Pdf::loadView('bail_pdf', compact('bail'))
+            ->download('Contrat_Location_'.$bail->id.'.pdf');
     }
 
     // ═══════════════════════════════════════════

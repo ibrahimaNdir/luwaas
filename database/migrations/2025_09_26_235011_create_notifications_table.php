@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('notifications', function (Blueprint $table) {
 
-            $table->uuid('id')->primary();  
+            $table->uuid('id')->primary();
 
             // Destinataire de la notification
             $table->foreignId('user_id')
@@ -43,7 +43,6 @@ return new class extends Migration
             // Index utiles
             $table->index('is_read');
             $table->index('type');
-
 
         });
     }

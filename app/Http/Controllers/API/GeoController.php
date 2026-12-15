@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Commune;
 use App\Models\Departement;
 use App\Models\Region;
-use Illuminate\Http\Request;
 
 class GeoController extends Controller
 {
@@ -27,7 +26,7 @@ class GeoController extends Controller
     {
         $region = Region::find($regionId);
 
-        if (!$region) {
+        if (! $region) {
             return response()->json(['error' => 'Région introuvable'], 404);
         }
 
@@ -46,7 +45,7 @@ class GeoController extends Controller
     {
         $dep = Departement::find($departementId);
 
-        if (!$dep) {
+        if (! $dep) {
             return response()->json(['error' => 'Département introuvable'], 404);
         }
 
@@ -58,4 +57,3 @@ class GeoController extends Controller
         );
     }
 }
-

@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Collection;
 
 class TransactionService
 {
-
     // STATUT ABONNEMENT
 
     public function statutAbonnement(Proprietaire $proprietaire): array
@@ -22,7 +21,7 @@ class TransactionService
     {
         return Transaction::with('paiement.bail.logement')
             ->where('type', 'rent_payment')
-            ->whereHas('paiement', fn($q) => $q->where('locataire_id', $locataireId))
+            ->whereHas('paiement', fn ($q) => $q->where('locataire_id', $locataireId))
             ->orderByDesc('created_at')
             ->get();
     }
@@ -31,7 +30,7 @@ class TransactionService
     {
         return Transaction::with('subscription.plan')
             ->where('type', 'subscription_payment')
-            ->whereHas('subscription', fn($q) => $q->where('proprietaire_id', $proprietaireId))
+            ->whereHas('subscription', fn ($q) => $q->where('proprietaire_id', $proprietaireId))
             ->orderByDesc('created_at')
             ->get();
     }
@@ -41,15 +40,15 @@ class TransactionService
         $query = Transaction::with(['paiement.bail', 'subscription.plan'])
             ->orderByDesc('created_at');
 
-        if (!empty($filtres['type'])) {
+        if (! empty($filtres['type'])) {
             $query->where('type', $filtres['type']);
         }
 
-        if (!empty($filtres['statut'])) {
+        if (! empty($filtres['statut'])) {
             $query->where('statut', $filtres['statut']);
         }
 
-        if (!empty($filtres['mode_paiement'])) {
+        if (! empty($filtres['mode_paiement'])) {
             $query->where('mode_paiement', $filtres['mode_paiement']);
         }
 
@@ -61,28 +60,28 @@ class TransactionService
     public function formatPourListe(Transaction $t): array
     {
         $data = [
-            'id'               => $t->id,
-            'type'             => $t->type,
-            'reference'        => $t->reference,
-            'mode_paiement'    => $t->mode_paiement,
-            'montant'          => $t->montant,
-            'statut'           => $t->statut,
+            'id' => $t->id,
+            'type' => $t->type,
+            'reference' => $t->reference,
+            'mode_paiement' => $t->mode_paiement,
+            'montant' => $t->montant,
+            'statut' => $t->statut,
             'date_transaction' => $t->date_transaction,
         ];
 
         if ($t->type === 'rent_payment' && $t->paiement) {
             $data['paiement'] = [
-                'id'      => $t->paiement->id,
-                'type'    => $t->paiement->type,
+                'id' => $t->paiement->id,
+                'type' => $t->paiement->type,
                 'periode' => $t->paiement->periode,
-                'statut'  => $t->paiement->statut,
+                'statut' => $t->paiement->statut,
             ];
         }
 
         if ($t->type === 'subscription_payment' && $t->subscription) {
             $data['subscription'] = [
-                'id'     => $t->subscription->id,
-                'plan'   => $t->subscription->plan->name ?? null,
+                'id' => $t->subscription->id,
+                'plan' => $t->subscription->plan->name ?? null,
                 'statut' => $t->subscription->status,
             ];
         }
@@ -94,32 +93,32 @@ class TransactionService
     {
         $data = [
             'transaction' => [
-                'id'                => $t->id,
-                'type'              => $t->type,
-                'reference'         => $t->reference,
-                'gateway_token'     => $t->gateway_token,
-                'mode_paiement'     => $t->mode_paiement,
-                'montant'           => $t->montant,
-                'statut'            => $t->statut,
-                'telephone_payeur'  => $t->telephone_payeur,
-                'date_transaction'  => $t->date_transaction,
-                'created_at'        => $t->created_at,
+                'id' => $t->id,
+                'type' => $t->type,
+                'reference' => $t->reference,
+                'gateway_token' => $t->gateway_token,
+                'mode_paiement' => $t->mode_paiement,
+                'montant' => $t->montant,
+                'statut' => $t->statut,
+                'telephone_payeur' => $t->telephone_payeur,
+                'date_transaction' => $t->date_transaction,
+                'created_at' => $t->created_at,
             ],
         ];
 
         if ($t->type === 'rent_payment' && $t->paiement) {
             $data['paiement'] = [
-                'id'              => $t->paiement->id,
-                'type'            => $t->paiement->type,
-                'periode'         => $t->paiement->periode,
+                'id' => $t->paiement->id,
+                'type' => $t->paiement->type,
+                'periode' => $t->paiement->periode,
                 'montant_attendu' => $t->paiement->montant_attendu,
-                'montant_paye'    => $t->paiement->montant_paye,
-                'statut'          => $t->paiement->statut,
+                'montant_paye' => $t->paiement->montant_paye,
+                'statut' => $t->paiement->statut,
             ];
 
             if ($t->paiement->bail) {
                 $data['bail'] = [
-                    'id'      => $t->paiement->bail->id,
+                    'id' => $t->paiement->bail->id,
                     'logement' => $t->paiement->bail->logement->numero ?? null,
                 ];
             }
@@ -127,11 +126,11 @@ class TransactionService
 
         if ($t->type === 'subscription_payment' && $t->subscription) {
             $data['subscription'] = [
-                'id'        => $t->subscription->id,
-                'status'    => $t->subscription->status,
-                'plan'      => $t->subscription->plan->name ?? null,
+                'id' => $t->subscription->id,
+                'status' => $t->subscription->status,
+                'plan' => $t->subscription->plan->name ?? null,
                 'starts_at' => $t->subscription->starts_at,
-                'ends_at'   => $t->subscription->ends_at,
+                'ends_at' => $t->subscription->ends_at,
             ];
         }
 

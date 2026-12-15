@@ -7,7 +7,7 @@ use App\Models\Propriete;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Logement>
+ * @extends Factory<Logement>
  */
 class LogementFactory extends Factory
 {
@@ -16,18 +16,18 @@ class LogementFactory extends Factory
     public function definition(): array
     {
         return [
-            'propriete_id'         => Propriete::factory(),
-            'numero'               => fake()->unique()->bothify('##?'),
-            'typelogement'         => fake()->randomElement(['studio', 'appartement', 'maison', 'villa', 'chambre', 'bureau', 'local_commercial', 'magasin']),
-            'superficie'           => fake()->numberBetween(20, 200),
-            'nombre_chambres'      => fake()->numberBetween(1, 5),
-            'nombre_salles_de_bain'=> fake()->numberBetween(1, 3),
-            'meuble'               => false,
-            'etat'                 => 'bon',
-            'description'          => fake()->sentence(),
-            'prix_loyer'           => fake()->numberBetween(50000, 500000),
-            'statut_occupe'        => 'disponible',
-            'statut_publication'   => 'brouillon',
+            'propriete_id' => Propriete::factory(),
+            'numero' => fake()->unique()->bothify('##?'),
+            'typelogement' => fake()->randomElement(['studio', 'appartement', 'maison', 'villa', 'chambre', 'bureau', 'local_commercial', 'magasin']),
+            'superficie' => fake()->numberBetween(20, 200),
+            'nombre_chambres' => fake()->numberBetween(1, 5),
+            'nombre_salles_de_bain' => fake()->numberBetween(1, 3),
+            'meuble' => false,
+            'etat' => 'bon',
+            'description' => fake()->sentence(),
+            'prix_loyer' => fake()->numberBetween(50000, 500000),
+            'statut_occupe' => 'disponible',
+            'statut_publication' => 'brouillon',
         ];
     }
 
@@ -38,7 +38,7 @@ class LogementFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'statut_publication' => 'publie',
-            'statut_occupe'      => 'disponible',
+            'statut_occupe' => 'disponible',
         ]);
     }
 

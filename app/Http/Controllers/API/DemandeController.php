@@ -28,7 +28,7 @@ class DemandeController extends Controller
 
         $logement = Logement::with('propriete.proprietaire')->findOrFail($validated['logement_id']);
 
-        if (!$logement->propriete?->proprietaire) {
+        if (! $logement->propriete?->proprietaire) {
             return response()->json(['message' => 'Impossible de trouver le propriétaire.'], 500);
         }
 
@@ -49,13 +49,13 @@ class DemandeController extends Controller
     public function annuler(string $id, Request $request)
     {
         $locataireId = $this->locataireId($request);
-        $demande     = Demande::findOrFail($id);
+        $demande = Demande::findOrFail($id);
 
-        if (!$this->demandeService->verifierLocataire($demande, $locataireId)) {
+        if (! $this->demandeService->verifierLocataire($demande, $locataireId)) {
             return response()->json(['message' => 'Action non autorisée.'], 403);
         }
 
-        if (!in_array($demande->status, ['en_attente', 'acceptee'])) {
+        if (! in_array($demande->status, ['en_attente', 'acceptee'])) {
             return response()->json(['message' => 'Cette demande ne peut plus être annulée.'], 422);
         }
 
@@ -67,15 +67,15 @@ class DemandeController extends Controller
     public function destroy(string $id, Request $request)
     {
         $locataireId = $this->locataireId($request);
-        $demande     = Demande::findOrFail($id);
+        $demande = Demande::findOrFail($id);
 
-        if (!$this->demandeService->verifierLocataire($demande, $locataireId)) {
+        if (! $this->demandeService->verifierLocataire($demande, $locataireId)) {
             return response()->json(['message' => 'Action non autorisée.'], 403);
         }
 
-        if (!in_array($demande->status, ['refusee', 'annulee', 'non_aboutie'])) {
+        if (! in_array($demande->status, ['refusee', 'annulee', 'non_aboutie'])) {
             return response()->json([
-                'message' => 'Impossible de supprimer une demande active. Annulez-la d\'abord.'
+                'message' => 'Impossible de supprimer une demande active. Annulez-la d\'abord.',
             ], 422);
         }
 
@@ -103,9 +103,9 @@ class DemandeController extends Controller
     public function accepter($id, Request $request)
     {
         $proprietaireId = $this->proprietaireId($request);
-        $demande        = Demande::findOrFail($id);
+        $demande = Demande::findOrFail($id);
 
-        if (!$this->demandeService->verifierProprietaire($demande, $proprietaireId)) {
+        if (! $this->demandeService->verifierProprietaire($demande, $proprietaireId)) {
             return response()->json(['message' => 'Action non autorisée.'], 403);
         }
 
@@ -125,9 +125,9 @@ class DemandeController extends Controller
     public function refuser($id, Request $request)
     {
         $proprietaireId = $this->proprietaireId($request);
-        $demande        = Demande::findOrFail($id);
+        $demande = Demande::findOrFail($id);
 
-        if (!$this->demandeService->verifierProprietaire($demande, $proprietaireId)) {
+        if (! $this->demandeService->verifierProprietaire($demande, $proprietaireId)) {
             return response()->json(['message' => 'Action non autorisée.'], 403);
         }
 
@@ -148,12 +148,12 @@ class DemandeController extends Controller
         $proprietaireId = $this->proprietaireId($request);
 
         $demandes = Demande::with([
-            'logement', 
+            'logement',
             'locataire' => function ($query) {
                 $query->withCount(['paiements as total_paiements_payes' => function ($q) {
                     $q->where('statut', 'payé');
                 }]);
-            }
+            },
         ])
             ->where('proprietaire_id', $proprietaireId)
             ->orderByDesc('date_demande')
@@ -169,14 +169,16 @@ class DemandeController extends Controller
     private function locataireId(Request $request): int
     {
         $id = $request->user()->locataire->id ?? null;
-        abort_if(!$id, 403, 'Non autorisé.');
+        abort_if(! $id, 403, 'Non autorisé.');
+
         return $id;
     }
 
     private function proprietaireId(Request $request): int
     {
         $id = $request->user()->proprietaire->id ?? null;
-        abort_if(!$id, 403, 'Non autorisé.');
+        abort_if(! $id, 403, 'Non autorisé.');
+
         return $id;
     }
 }

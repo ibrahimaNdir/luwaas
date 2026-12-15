@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\PayoutMethod;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdatePayoutPreferencesRequest extends FormRequest
@@ -13,11 +15,12 @@ class UpdatePayoutPreferencesRequest extends FormRequest
     {
         $payoutMethodId = $this->input('payout_method_id');
         $proprietaireId = $this->user()->proprietaire->id ?? null;
-        if (!$proprietaireId) {
+        if (! $proprietaireId) {
             return false;
         }
+
         // Ensure the payout method exists and belongs to this proprietor
-        return \App\Models\PayoutMethod::where('id', $payoutMethodId)
+        return PayoutMethod::where('id', $payoutMethodId)
             ->where('proprietaire_id', $proprietaireId)
             ->exists();
     }
@@ -25,7 +28,7 @@ class UpdatePayoutPreferencesRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {

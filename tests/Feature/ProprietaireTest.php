@@ -24,7 +24,14 @@ class ProprietaireTest extends TestCase
 {
     use RefreshDatabase;
 
-    // ──────────────────────────────────────────────
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed();
+    }
+
+    // =============================================================================
     // Helpers
     // ──────────────────────────────────────────────
 
@@ -42,7 +49,6 @@ class ProprietaireTest extends TestCase
             'plan'                 => 'starter',
             'billing_cycle'        => 'monthly',
             'subscription_ends_at' => now()->addMonth(),
-            'trial_ends_at'        => null,
             'is_actif'             => true,
         ]);
 
@@ -64,7 +70,6 @@ class ProprietaireTest extends TestCase
             'subscription_status'  => 'active', // Starter est actif par défaut
             'plan'                 => 'starter', // Nouveau plan par défaut
             'billing_cycle'        => null,      // Pas de facturation périodique pour Starter
-            'trial_ends_at'        => null,      // Pas d'essai pour Starter
             'subscription_ends_at' => null,      // Starter n'expire pas
             'is_actif'             => true,
         ]);
@@ -88,7 +93,6 @@ class ProprietaireTest extends TestCase
             'proprietaire_id'      => 'PROP-' . str_pad($user->id, 5, '0', STR_PAD_LEFT),
             'subscription_status'  => 'inactive', // Pas d'abonnement actif
             'plan'                 => null,       // Pas de plan sélectionné
-            'trial_ends_at'        => null,
             'subscription_ends_at' => null,
             'is_actif'             => true,
         ]);
@@ -103,9 +107,15 @@ class ProprietaireTest extends TestCase
      */
     private function createGeoData(): array
     {
-        $region  = \App\Models\Region::create(['nom' => 'Dakar', 'code' => 'DK']);
-        $dept    = \App\Models\Departement::create(['nom' => 'Dakar', 'code' => 'DK01', 'region_id' => $region->id]);
-        $commune = \App\Models\Commune::create(['nom' => 'Plateau', 'code' => 'PLT', 'departement_id' => $dept->id]);
+        $region  = \App\Models\Region::firstOrCreate(['nom' => 'Dakar'], ['code' => 'DK']);
+        $dept    = \App\Models\Departement::firstOrCreate(
+            ['nom' => 'Dakar', 'region_id' => $region->id],
+            ['code' => 'DK01']
+        );
+        $commune = \App\Models\Commune::firstOrCreate(
+            ['nom' => 'Plateau', 'departement_id' => $dept->id],
+            ['code' => 'PLT']
+        );
 
         return ['region' => $region, 'departement' => $dept, 'commune' => $commune];
     }
@@ -484,6 +494,8 @@ class ProprietaireTest extends TestCase
                 'meuble'                => false,
                 'etat'                  => 'bon',
                 'prix_loyer'            => 120000,
+                'statut_publication'    => 'publie',
+                'statut_occupe'         => 'disponible',
             ]
         );
 
@@ -637,7 +649,7 @@ class ProprietaireTest extends TestCase
             'subscription_status' => 'active',
         ]);
         $propriete = $this->createPropriete($autreProp->id, $geo);
-        $logement  = $this->createLogementPublie($autreProp->id);
+        $logement  = $this->createLogementPublie($propriete->id);
         $locataire = $this->createLocataire();
         $demande   = $this->createDemande($logement->id, $locataire->id, $autreProp->id);
 
@@ -677,7 +689,7 @@ class ProprietaireTest extends TestCase
             'date_demande'    => now(),
         ]);
 
-        $response = $this->withToken($token)->postJson('/api/proprietaire/bauks', [
+        $response = $this->withToken($token)->postJson('/api/proprietaire/baux', [
             'demande_id'                 => $demande->id,
             'nombre_mois_caution'        => 2,
             'date_debut'                 => now()->toDateString(),
@@ -703,7 +715,7 @@ class ProprietaireTest extends TestCase
         $locataire = $this->createLocataire();
         $demande   = $this->createDemande($logement->id, $locataire->id, $prop->id);
 
-        $response = $this->withToken($token)->postJson('/api/proprietaire/bauks', [
+        $response = $this->withToken($token)->postJson('/api/proprietaire/baux', [
             'demande_id'                 => $demande->id,
             'nombre_mois_caution'        => 2,
             'date_debut'                 => now()->toDateString(),

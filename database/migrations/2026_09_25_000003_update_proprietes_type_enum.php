@@ -2,8 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -21,7 +21,7 @@ return new class extends Migration
             if (Schema::hasColumn('proprietes', 'type')) {
                 // Add new temporary column with updated enum
                 Schema::table('proprietes', function (Blueprint $table) {
-                    $table->enum('type_new', ['maison','immeuble','villa','appartement','local_commercial','bureau','magasin'])->nullable();
+                    $table->enum('type_new', ['maison', 'immeuble', 'villa', 'appartement', 'local_commercial', 'bureau', 'magasin'])->nullable();
                 });
 
                 // Copy data from old column to new column
@@ -50,7 +50,7 @@ return new class extends Migration
             if (Schema::hasColumn('proprietes', 'type')) {
                 // Add new temporary column with original enum
                 Schema::table('proprietes', function (Blueprint $table) {
-                    $table->enum('type_new', ['maison','immeuble','villa'])->nullable();
+                    $table->enum('type_new', ['maison', 'immeuble', 'villa'])->nullable();
                 });
 
                 // Copy data - handle rows that might have the new values
@@ -58,7 +58,7 @@ return new class extends Migration
                     'type_new' => DB::raw("CASE
                         WHEN type IN ('maison', 'immeuble', 'villa') THEN type
                         ELSE 'maison'
-                    END")
+                    END"),
                 ]);
 
                 // Drop old column

@@ -1,12 +1,13 @@
 <?php
 
 namespace App\Models;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Demande extends Model
 {
+    use HasFactory;
     protected $table = 'demandes';
 
     protected $fillable = [
@@ -24,12 +25,12 @@ class Demande extends Model
     ];
 
     protected $casts = [
-        'date_demande'      => 'datetime',
-        'date_acceptation'  => 'datetime',
-        'date_refus'        => 'datetime',
-        'date_non_aboutie'  => 'datetime',
-        'date_bail_cree'    => 'datetime',
-        'rappel_envoye'     => 'boolean',
+        'date_demande' => 'datetime',
+        'date_acceptation' => 'datetime',
+        'date_refus' => 'datetime',
+        'date_non_aboutie' => 'datetime',
+        'date_bail_cree' => 'datetime',
+        'rappel_envoye' => 'boolean',
     ];
 
     // ═══════════════════════════════════════════

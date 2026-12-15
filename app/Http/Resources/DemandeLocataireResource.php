@@ -19,12 +19,12 @@ class DemandeLocataireResource extends JsonResource
             'date_demande' => $this->date_demande,
             'logement' => [
                 'titre' => $this->logement->propriete->titre, // adapte selon champs de ta table
-                'numero'=> $this->logement->numero,
+                'numero' => $this->logement->numero,
                 'adresse' => $this->logement->propriete->adresse,
             ],
             'bailleur' => [
                 'nom' => $this->proprietaire->user->nom,
-                'prenom'=>$this->proprietaire->user->prenom,
+                'prenom' => $this->proprietaire->user->prenom,
                 'telephone' => $this->proprietaire->user->telephone, // à condition d’avoir ce champ
             ],
             'status' => $this->status,

@@ -2,17 +2,19 @@
 
 namespace App\Services;
 
+use App\Constants\PaymentStatus;
+use App\Events\BailSigne;
+use App\Models\Paiement;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\App;
-use App\Contracts\PaymentGatewayInterface;
-use App\Constants\PaymentStatus;
 
 class WebhookService
 {
     protected string $gatewayKey;
+
     protected GatewayResolver $gatewayResolver;
 
     public function __construct(
@@ -36,8 +38,9 @@ class WebhookService
             $gateway = $this->gatewayResolver->resolve($this->gatewayKey);
 
             // 1. Vérifier la signature via le gateway
-            if (!$gateway->verifyWebhook($request)) {
+            if (! $gateway->verifyWebhook($request)) {
                 Log::warning('❌ Signature webhook invalide', ['ip' => $request->ip()]);
+
                 return ['error' => 'Invalid signature', 'status' => 403];
             }
 
@@ -48,16 +51,18 @@ class WebhookService
             $montantRecu = $this->normaliserMontant($payload['amount']);
             $transactionRef = $payload['transaction_ref'];
 
-            if (!$token) {
+            if (! $token) {
                 Log::error('❌ Token manquant dans webhook', ['payload' => $request->all()]);
+
                 return ['error' => 'Missing token', 'status' => 400];
             }
 
-            if (!$statut) {
+            if (! $statut) {
                 Log::error('❌ Statut manquant dans webhook', [
                     'token' => $token,
                     'payload' => $request->all(),
                 ]);
+
                 return ['error' => 'Missing status', 'status' => 400];
             }
 
@@ -71,40 +76,45 @@ class WebhookService
                 ])
                 ->first();
 
-            if (!$transaction) {
+            if (! $transaction) {
                 Log::error("❌ Transaction introuvable pour le token {$token}");
+
                 return ['error' => 'Transaction introuvable', 'status' => 404];
             }
 
             // 4. Idempotence : déjà traitée ?
             if ($transaction->statut !== PaymentStatus::PENDING) {
                 Log::info("⏭️ Transaction {$transaction->id} déjà traitée", ['statut' => $transaction->statut]);
+
                 return ['success' => true, 'message' => 'Already processed', 'status' => 200];
             }
 
             // 5. Validation critique : le gateway de la transaction correspond bien au gateway configuré
+            Log::debug('Gateway used check', ['transaction_gateway_used' => $transaction->gateway_used, 'gatewayKey' => $this->gatewayKey, 'token' => $token]);
             if ($transaction->gateway_used !== $this->gatewayKey) {
                 Log::error("❌ Mismatch de gateway pour transaction {$transaction->id}", [
                     'transaction_gateway_used' => $transaction->gateway_used,
                     'token' => $token,
                 ]);
+
                 return ['error' => 'Gateway mismatch', 'status' => 400];
             }
 
             // 6. Vérifier le montant si présent
-            if ($montantRecu !== null && !$this->montantsCorrespondent($transaction->montant, $montantRecu)) {
+            if ($montantRecu !== null && ! $this->montantsCorrespondent($transaction->montant, $montantRecu)) {
                 Log::error("❌ Montant incorrect pour la transaction {$transaction->id}", [
                     'attendu' => $this->normaliserMontant($transaction->montant),
                     'recu' => $montantRecu,
                     'token' => $token,
                 ]);
+
                 return ['error' => 'Invalid amount', 'status' => 400];
             }
 
             // 7. Traiter selon le type de transaction
             return match ($transaction->type) {
                 'rent_payment' => $this->handlePayment($transaction, $statut),
-                'subscription_payment' => $this->handleSubscription($transaction, $statut, $token),
+                'subscription_payment' => $this->handleSubscription($transaction, $statut, $transactionRef),
                 default => ['error' => 'Unknown transaction type', 'status' => 400],
             };
         } catch (\Throwable $e) {
@@ -112,6 +122,7 @@ class WebhookService
                 'message' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return ['error' => 'Internal server error', 'status' => 500];
         }
     }
@@ -124,8 +135,9 @@ class WebhookService
     {
         $paiement = $transaction->paiement;
 
-        if (!$paiement) {
+        if (! $paiement) {
             Log::error("❌ Paiement introuvable pour transaction {$transaction->id}");
+
             return ['error' => 'Paiement introuvable', 'status' => 404];
         }
 
@@ -148,7 +160,7 @@ class WebhookService
                     $reliquat = $montantPayeTotal - (float) $paiement->montant_attendu;
 
                     if ($reliquat > 0 && $paiement->bail_id) {
-                        $prochainsPaiements = \App\Models\Paiement::where('bail_id', $paiement->bail_id)
+                        $prochainsPaiements = Paiement::where('bail_id', $paiement->bail_id)
                             ->where('id', '!=', $paiement->id)
                             ->where('statut', '!=', 'payé')
                             ->orderBy('date_echeance', 'asc')
@@ -170,7 +182,7 @@ class WebhookService
 
                     $bail = $paiement->bail;
 
-                    if (!$bail) {
+                    if (! $bail) {
                         throw new \RuntimeException("Bail introuvable pour paiement {$paiement->id}");
                     }
 
@@ -181,7 +193,7 @@ class WebhookService
                         ]);
                         $bail->logement->update(['statut_occupe' => 'occupe']);
 
-                        event(new \App\Events\BailSigne($bail));
+                        event(new BailSigne($bail));
 
                         try {
                             $this->bailService->genererLoyersMensuels($bail);
@@ -203,25 +215,24 @@ class WebhookService
                     }
 
                     // Mise à jour du score de fiabilité du locataire
-                    
-                   /* $locataire = $bail->locataire ?? null;
 
-                    if ($locataire) {
-                        try {
-                            app(\App\Services\ScoreLocataireService::class)->mettreAJourScore($locataire, $paiement);
-                        } catch (\Exception $e) {
-                            Log::error('⚠️ Mise à jour score locataire échouée (loyer quand même validé)', [
-                                'paiement_id' => $paiement->id,
-                                'locataire_id' => $locataire->id,
-                                'erreur' => $e->getMessage(),
-                            ]);
-                        }
-                    } */
-                    
+                    /* $locataire = $bail->locataire ?? null;
+
+                     if ($locataire) {
+                         try {
+                             app(\App\Services\ScoreLocataireService::class)->mettreAJourScore($locataire, $paiement);
+                         } catch (\Exception $e) {
+                             Log::error('⚠️ Mise à jour score locataire échouée (loyer quand même validé)', [
+                                 'paiement_id' => $paiement->id,
+                                 'locataire_id' => $locataire->id,
+                                 'erreur' => $e->getMessage(),
+                             ]);
+                         }
+                     } */
 
                     // Notification + traitement du versement au bailleur via le système asynchrone
                     try {
-                        app(\App\Services\NotificationService::class)->sendPaymentReceivedNotification($bail, $paiement);
+                        app(NotificationService::class)->sendPaymentReceivedNotification($bail, $paiement);
 
                         $this->landlordEarningsService->triggerPayoutCalculation($paiement);
 
@@ -238,7 +249,7 @@ class WebhookService
                         if ($payoutToProcess) {
                             $result = $this->payoutProcessorService->processPayout($payoutToProcess);
 
-                            if (!$result['success']) {
+                            if (! $result['success']) {
                                 Log::warning("Échec du versement après paiement {$paiement->id}", [
                                     'paiement_id' => $paiement->id,
                                     'payout_id' => $payoutToProcess->id,
@@ -268,16 +279,19 @@ class WebhookService
                     'transaction_id' => $transaction->id,
                     'statut_paydunya' => $statut,
                 ]);
+
                 return ['success' => true, 'message' => 'Paiement annulé', 'status' => 200];
 
             case 'pending':
                 Log::info('⏳ Paiement loyer en attente', ['transaction_id' => $transaction->id]);
+
                 return ['success' => true, 'message' => 'Paiement en attente', 'status' => 200];
 
             default:
                 Log::warning("⚠️ Statut PayDunya inconnu pour paiement loyer : {$statut}", [
                     'transaction_id' => $transaction->id,
                 ]);
+
                 return ['success' => true, 'message' => 'Statut inconnu', 'status' => 200];
         }
     }
@@ -290,18 +304,21 @@ class WebhookService
     {
         $subscription = $transaction->subscription;
 
-        if (!$subscription) {
+        if (! $subscription) {
             Log::error("❌ Subscription introuvable pour transaction {$transaction->id}");
+
             return ['error' => 'Subscription introuvable', 'status' => 404];
         }
 
-        if (!$subscription->plan) {
+        if (! $subscription->plan) {
             Log::error("❌ Plan introuvable pour subscription {$subscription->id}");
+
             return ['error' => 'Plan introuvable', 'status' => 404];
         }
 
-        if (!$subscription->proprietaire) {
+        if (! $subscription->proprietaire) {
             Log::error("❌ Propriétaire introuvable pour subscription {$subscription->id}");
+
             return ['error' => 'Proprietaire introuvable', 'status' => 404];
         }
 
@@ -316,14 +333,14 @@ class WebhookService
                     $transaction->update(['statut' => PaymentStatus::VALID]);
 
                     $subscription->update([
-                        'status' => PaymentStatus::SUBSCRIPTION_ACTIVE,
+                        'status' => 'active',
                         'transaction_ref' => $transactionRef,
                         'starts_at' => $startedAt,
                         'ends_at' => $endsAt,
                     ]);
 
                     $subscription->proprietaire->update([
-                        'subscription_status' => PaymentStatus::SUBSCRIPTION_ACTIVE,
+                        'subscription_status' => 'active',
                         'plan' => $subscription->plan->tier,
                         'billing_cycle' => $subscription->plan->billing_cycle,
                         'subscription_ends_at' => $endsAt,
@@ -342,29 +359,37 @@ class WebhookService
             case 'failed':
                 DB::transaction(function () use ($transaction, $subscription) {
                     $transaction->update(['statut' => PaymentStatus::FAILED]);
-                    $subscription->update(['status' => PaymentStatus::SUBSCRIPTION_FAILED]);
+                    $subscription->update(['status' => 'cancelled']);
 
-                    # Update associated paiement if it exists (similar to handlePayment)
+                    // Update associated paiement if it exists (similar to handlePayment)
                     if ($subscription->paiement) {
                         $subscription->paiement->update([
                             'statut' => PaymentStatus::PAYMENT_FAILED,
                         ]);
                     }
+
+                    // Update proprietaire subscription_status
+                    $subscription->proprietaire->update([
+                        'subscription_status' => 'cancelled',
+                    ]);
                 });
                 Log::warning('⚠️ Paiement abonnement annulé ou échoué', [
                     'transaction_id' => $transaction->id,
                     'statut_paydunya' => $statut,
                 ]);
+
                 return ['success' => true, 'message' => 'Paiement annulé', 'status' => 200];
 
             case 'pending':
                 Log::info('⏳ Paiement abonnement en attente', ['transaction_id' => $transaction->id]);
+
                 return ['success' => true, 'message' => 'Paiement en attente', 'status' => 200];
 
             default:
                 Log::warning("⚠️ Statut PayDunya inconnu pour abonnement : {$statut}", [
                     'transaction_id' => $transaction->id,
                 ]);
+
                 return ['success' => true, 'message' => 'Statut inconnu', 'status' => 200];
         }
     }

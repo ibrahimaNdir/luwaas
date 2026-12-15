@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Locataire>
+ * @extends Factory<Locataire>
  */
 class LocataireFactory extends Factory
 {
@@ -16,9 +16,9 @@ class LocataireFactory extends Factory
     public function definition(): array
     {
         return [
-            'user_id'      => User::factory()->locataire(),
+            'user_id' => User::factory()->locataire(),
             'locataire_id' => null, // auto-généré par le modèle via booted()
-            'is_actif'     => true,
+            'is_actif' => true,
         ];
     }
 }

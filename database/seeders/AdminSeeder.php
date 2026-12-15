@@ -4,9 +4,9 @@ namespace Database\Seeders;
 
 use App\Models\Admin;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
-use Carbon\Carbon;
 
 class AdminSeeder extends Seeder
 {
@@ -16,8 +16,9 @@ class AdminSeeder extends Seeder
         $password = env('ADMIN_SEED_PASSWORD');
         $telephone = env('ADMIN_SEED_PHONE');
 
-        if (!$email || !$password || !$telephone) {
+        if (! $email || ! $password || ! $telephone) {
             $this->command->error('ADMIN_SEED_EMAIL, ADMIN_SEED_PASSWORD et ADMIN_SEED_PHONE doivent être définis dans .env');
+
             return;
         }
 

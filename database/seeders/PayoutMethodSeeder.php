@@ -2,10 +2,9 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\PayoutMethod;
 use App\Models\Proprietaire;
+use Illuminate\Database\Seeder;
 
 class PayoutMethodSeeder extends Seeder
 {
@@ -24,7 +23,7 @@ class PayoutMethodSeeder extends Seeder
                 PayoutMethod::create([
                     'proprietaire_id' => $proprietaire->id,
                     'payout_channel' => 'orange_money',
-                    'payout_phone' => '+221' . str_pad(mt_rand(100000000, 999999999), 9, '0', STR_PAD_LEFT),
+                    'payout_phone' => '+221'.str_pad(mt_rand(100000000, 999999999), 9, '0', STR_PAD_LEFT),
                     'is_active' => true,
                     'is_default' => true,
                     'verified_at' => now(),
@@ -53,7 +52,7 @@ class PayoutMethodSeeder extends Seeder
             PayoutMethod::create([
                 'proprietaire_id' => $proprietaire->id,
                 'payout_channel' => 'orange_money',
-                'payout_phone' => '+221' . str_pad(mt_rand(100000000, 999999999), 9, '0', STR_PAD_LEFT),
+                'payout_phone' => '+221'.str_pad(mt_rand(100000000, 999999999), 9, '0', STR_PAD_LEFT),
                 'is_active' => true,
                 'is_default' => true,
                 'verified_at' => now(),

@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\Paiement;
+use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
@@ -10,7 +11,9 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 class FinancialReportExport implements FromCollection, WithHeadings, WithMapping
 {
     protected $proprietaireId;
+
     protected $mois;
+
     protected $annee;
 
     public function __construct(int $proprietaireId, int $mois, int $annee)
@@ -50,14 +53,14 @@ class FinancialReportExport implements FromCollection, WithHeadings, WithMapping
     {
         return [
             $paiement->id,
-            ($paiement->bail->logement->numero ?? 'N/A') . ' - ' . ($paiement->bail->logement->typelogement ?? ''),
-            ($paiement->locataire->user->prenom ?? '') . ' ' . ($paiement->locataire->user->nom ?? ''),
+            ($paiement->bail->logement->numero ?? 'N/A').' - '.($paiement->bail->logement->typelogement ?? ''),
+            ($paiement->locataire->user->prenom ?? '').' '.($paiement->locataire->user->nom ?? ''),
             $paiement->mois_concerne,
             $paiement->montant_total,
             $paiement->montant_paye,
             $paiement->montant_restant,
             $paiement->statut,
-            $paiement->date_paiement ? \Carbon\Carbon::parse($paiement->date_paiement)->format('d/m/Y') : 'Non payé',
+            $paiement->date_paiement ? Carbon::parse($paiement->date_paiement)->format('d/m/Y') : 'Non payé',
         ];
     }
 }

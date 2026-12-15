@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Paiement;
 use App\Services\NotificationService;
 use Carbon\Carbon;
+use Illuminate\Console\Command;
 
 class RappelRetardsPaiement extends Command
 {
@@ -47,20 +47,22 @@ class RappelRetardsPaiement extends Command
 
         foreach ($paiementsEnRetard as $paiement) {
             $bail = $paiement->bail;
-            if (!$bail) continue;
+            if (! $bail) {
+                continue;
+            }
 
             $joursRetard = Carbon::parse($paiement->date_echeance)->diffInDays(Carbon::now());
-            $logementInfo = $bail->logement 
-                ? "{$bail->logement->typelogement} {$bail->logement->numero}" 
-                : "votre logement";
+            $logementInfo = $bail->logement
+                ? "{$bail->logement->typelogement} {$bail->logement->numero}"
+                : 'votre logement';
 
             // Notifier le LOCATAIRE (en retard)
             if ($bail->locataire && $bail->locataire->user) {
                 $this->notificationService->sendToUser(
                     $bail->locataire->user,
-                    "🚨 Retard de paiement",
+                    '🚨 Retard de paiement',
                     "Vous avez un retard de {$joursRetard} jours pour votre loyer de {$paiement->montant} FCFA ({$logementInfo}). Merci de régulariser au plus vite.",
-                    "retard_paiement",
+                    'retard_paiement',
                     [
                         'paiement_id' => (string) $paiement->id,
                         'bail_id' => (string) $bail->id,
@@ -74,15 +76,15 @@ class RappelRetardsPaiement extends Command
 
             // Notifier le BAILLEUR
             if ($bail->proprietaire && $bail->proprietaire->user) {
-                $locataireNom = $bail->locataire->user 
-                    ? ucfirst($bail->locataire->user->prenom) . ' ' . ucfirst($bail->locataire->user->nom)
+                $locataireNom = $bail->locataire->user
+                    ? ucfirst($bail->locataire->user->prenom).' '.ucfirst($bail->locataire->user->nom)
                     : 'Votre locataire';
 
                 $this->notificationService->sendToUser(
                     $bail->proprietaire->user,
-                    "⚠️ Loyer impayé",
+                    '⚠️ Loyer impayé',
                     "{$locataireNom} a un retard de {$joursRetard} jours pour son loyer de {$paiement->montant} FCFA ({$logementInfo}).",
-                    "retard_paiement_bailleur",
+                    'retard_paiement_bailleur',
                     [
                         'paiement_id' => (string) $paiement->id,
                         'bail_id' => (string) $bail->id,
@@ -96,6 +98,7 @@ class RappelRetardsPaiement extends Command
         }
 
         $this->info("✅ {$count} notifications de retard envoyées.");
+
         return 0;
     }
 }
