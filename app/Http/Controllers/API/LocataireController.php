@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreLocataireRequest;
 use App\Models\Locataire;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -40,7 +41,7 @@ class LocataireController extends Controller
     // 2. CRÉER UN LOCATAIRE
     // ─────────────────────────────────────────
 
-    public function store(Request $request)
+    public function store(StoreLocataireRequest $request)
     {
         $proprietaire = $request->user()->proprietaire;
 
@@ -54,22 +55,17 @@ class LocataireController extends Controller
             ], 403);
         }
 
-        $request->validate([
-            'prenom' => 'required|string|max:255',
-            'nom' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
-            'telephone' => 'required|string|unique:users,telephone',
-        ]);
+        $validated = $request->validated();
 
         try {
             DB::beginTransaction();
 
             // Créer le compte User du locataire
             $user = User::create([
-                'prenom' => $request->prenom,
-                'nom' => $request->nom,
-                'email' => $request->email,
-                'telephone' => $request->telephone,
+                'prenom' => $validated['prenom'],
+                'nom' => $validated['nom'],
+                'email' => $validated['email'],
+                'telephone' => $validated['telephone'],
                 'password' => Hash::make($request->telephone), // mot de passe par défaut = téléphone
                 'user_type' => 'locataire',
             ]);

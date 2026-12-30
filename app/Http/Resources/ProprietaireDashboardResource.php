@@ -41,6 +41,17 @@ class ProprietaireDashboardResource extends JsonResource
                 : null,
             'comparaison' => $this['comparaison'] ?? [],
             'reference' => $this['reference'] ?? null,
+
+            // 💎 Données Pro uniquement (null pour un Starter)
+            'bilan_comparatif_mensuel' => isset($this['bilan_comparatif_mensuel'])
+                ? $this['bilan_comparatif_mensuel']
+                : null,
+            'features_pro' => $this['features_pro'] ?? [
+                'bilan_financier_comparatif' => false,
+                'export_excel' => false,
+                'rapports_financiers_avances' => false,
+                'mise_en_avant_logements' => false,
+            ],
         ];
     }
 }

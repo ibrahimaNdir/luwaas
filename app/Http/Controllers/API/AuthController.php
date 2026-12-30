@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\LoginRequest;
+use App\Http\Requests\ResendOtpRequest;
+use App\Http\Requests\StoreRegisterRequest;
+use App\Http\Requests\VerifyOtpRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Locataire;
 use App\Models\Proprietaire;
@@ -32,13 +36,8 @@ class AuthController extends Controller
     // ─────────────────────────────────────────────
     // LOGIN
     // ─────────────────────────────────────────────
-    public function login(Request $request)
+    public function login(LoginRequest $request)
     {
-        $request->validate([
-            'login' => 'required|string',
-            'password' => 'required|string',
-        ]);
-
         try {
             $data = $this->authService->login($request->only('login', 'password'));
         } catch (\Exception $e) {
@@ -64,17 +63,8 @@ class AuthController extends Controller
     // ─────────────────────────────────────────────
     // REGISTER
     // ─────────────────────────────────────────────
-    public function register(Request $request)
+    public function register(StoreRegisterRequest $request)
     {
-        $request->validate([
-            'prenom' => 'required|string|max:255',
-            'nom' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
-            'telephone' => 'required|string|unique:users,telephone',
-            'password' => 'required|string|min:6',
-            'user_type' => 'required|in:proprietaire,locataire',
-        ]);
-
         try {
             DB::beginTransaction();
 
@@ -143,13 +133,8 @@ class AuthController extends Controller
     // ─────────────────────────────────────────────
     // VERIFY OTP
     // ─────────────────────────────────────────────
-    public function verifyOtp(Request $request)
+    public function verifyOtp(VerifyOtpRequest $request)
     {
-        $request->validate([
-            'user_id' => 'required|exists:users,id',
-            'otp' => 'required|string|size:6',
-        ]);
-
         $user = User::findOrFail($request->user_id);
 
         // Déjà vérifié
@@ -202,12 +187,8 @@ class AuthController extends Controller
     // ─────────────────────────────────────────────
     // RESEND OPT
     // ─────────────────────────────────────────────
-    public function resendOtp(Request $request)
+    public function resendOtp(ResendOtpRequest $request)
     {
-        $request->validate([
-            'user_id' => 'required|exists:users,id',
-        ]);
-
         $user = User::findOrFail($request->user_id);
 
         // Déjà vérifié → inutile de renvoyer

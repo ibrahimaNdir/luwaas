@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\DemandeStoreRequest;
 use App\Http\Resources\DemandeLocataireResource;
 use App\Http\Resources\DemandeProprietaireResource;
 use App\Models\Demande;
@@ -18,13 +19,11 @@ class DemandeController extends Controller
     // CÔTÉ LOCATAIRE
     // ═══════════════════════════════════════════
 
-    public function store(Request $request)
+    public function store(DemandeStoreRequest $request)
     {
         $locataireId = $this->locataireId($request);
 
-        $validated = $request->validate([
-            'logement_id' => 'required|exists:logements,id',
-        ]);
+        $validated = $request->validated();
 
         $logement = Logement::with('propriete.proprietaire')->findOrFail($validated['logement_id']);
 

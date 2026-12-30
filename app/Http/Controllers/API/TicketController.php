@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\TicketStoreRequest;
 use App\Models\Ticket;
 use Illuminate\Http\Request;
 
@@ -31,12 +32,9 @@ class TicketController extends Controller
     /**
      * Créer un nouveau ticket
      */
-    public function store(Request $request)
+    public function store(TicketStoreRequest $request)
     {
-        $validated = $request->validate([
-            'sujet' => 'required|string|max:255',
-            'message' => 'required|string|max:5000',
-        ]);
+        $validated = $request->validated();
 
         $ticket = Ticket::create([
             'user_id' => $request->user()->id,

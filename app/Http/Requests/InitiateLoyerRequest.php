@@ -13,7 +13,7 @@ class InitiateLoyerRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        $paiementId = $this->route('paiementId');
+        $paiementId = $this->route('id');
         $paiement = Paiement::find($paiementId);
 
         return $paiement && $paiement->locataire_id === $this->user()->locataire->id;

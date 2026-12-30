@@ -4,7 +4,6 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class DemandeStoreRequest extends FormRequest
 {
@@ -25,12 +24,7 @@ class DemandeStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'logement_id' => [
-                'required',
-                Rule::exists('logements')->where(function ($query) {
-                    return $query->where('statut_occupe', 'disponible');
-                }),
-            ],
+            'logement_id' => 'required|exists:logements,id',
         ];
     }
 }

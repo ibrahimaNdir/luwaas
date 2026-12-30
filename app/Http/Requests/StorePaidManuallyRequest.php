@@ -27,7 +27,6 @@ class StorePaidManuallyRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'id' => 'required|exists:paiements,id',
             'mode' => 'required|in:especes,wave_direct,orange_direct,free_money,virement,cheque',
         ];
     }

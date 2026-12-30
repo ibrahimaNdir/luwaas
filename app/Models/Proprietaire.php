@@ -36,6 +36,9 @@ class Proprietaire extends Model
         'cni' => 'encrypted',
         'subscription_ends_at' => 'datetime', // ✅ obligatoire pour isPast()
         'cancelled_at' => 'datetime', // ✅ ajout
+
+        // 🔒 Données sensibles chiffrées en base
+        'payout_phone' => 'encrypted',
     ];
 
     // ─── Relations ───────────────────────────

@@ -45,6 +45,7 @@ Route::get('/logements/{id}', [LogementController::class, 'showPublic']);
 
 Route::controller(AuthController::class)
     ->prefix('auth')
+    ->middleware('throttle:10,1') // max 10 requêtes/minute par IP (anti force brute)
     ->group(function () {
         Route::post('/register', 'register');
         Route::post('/login', 'login');
@@ -56,8 +57,10 @@ Route::controller(AuthController::class)
 // 🌐 WEBHOOKS (SANS AUTH — PayDunya appelle sans token)
 // ============================================
 
-Route::post('/webhook/paydunya', [WebhookController::class, 'handle']);
-Route::post('/webhook/bictorys', [WebhookController::class, 'handle']);
+Route::middleware('throttle:30,1')->group(function () { // max 30 webhooks/minute par IP
+    Route::post('/webhook/paydunya', [WebhookController::class, 'handle']);
+    Route::post('/webhook/bictorys', [WebhookController::class, 'handle']);
+});
 
 // ============================================
 // 🔐 ROUTES COMMUNES (auth uniquement)
@@ -221,6 +224,7 @@ Route::middleware(['auth:sanctum', 'proprietaire', 'subscribed'])
         Route::get('/proprietaire/stats/historique-6-mois', [ProprietaireDashboardController::class, 'historico6Mois']);
         Route::get('/proprietaire/stats/historique-mensuel', [ProprietaireDashboardController::class, 'historiqueMensuel']);
         Route::get('/proprietaire/stats/par-propriete', [ProprietaireDashboardController::class, 'statsParPropriete']);
+        Route::get('/proprietaire/stats/bilan-comparatif-mensuel', [ProprietaireDashboardController::class, 'bilanComparatifMensuel']);
 
         // Rapports Financiers
         Route::get('/rapports/financiers', [ProprietaireReportController::class, 'getFinances'])

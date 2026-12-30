@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LogementRequest;
+use App\Http\Requests\LogementUpdateRequest;
 use App\Http\Resources\LogementLocataireResource;
 use App\Http\Resources\LogementProprietaireRessource;
 use App\Models\Logement;
@@ -48,21 +49,11 @@ class LogementController extends Controller
         return response()->json($logement, 201);
     }
 
-    public function updateInfos(Request $request, $proprieteId, $id)
+    public function updateInfos(LogementUpdateRequest $request, $proprieteId, $id)
     {
         $proprietaireId = $this->proprietaireId($request);
 
-        $validated = $request->validate([
-            'superficie' => 'sometimes|numeric|min:0',
-            'nombre_pieces' => 'sometimes|integer|min:0',
-            'meuble' => 'sometimes|boolean',
-            'etat' => 'sometimes|in:bon,moyen,a_renover',
-            'description' => 'sometimes|nullable|string',
-            'prix_loyer' => 'sometimes|numeric|min:0',
-            'nombre_chambres' => 'sometimes|integer|min:0',
-            'nombre_salles_de_bain' => 'sometimes|integer|min:0',
-            // 'statut_publication'    => 'sometimes|in:publie,brouillon',
-        ]);
+        $validated = $request->validated();
 
         $result = $this->logementService->updateInfos($proprieteId, $id, $proprietaireId, $validated);
 

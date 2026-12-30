@@ -9,6 +9,7 @@ use App\Services\Otp\EmailOtpService;
 use App\Services\Otp\OtpServiceInterface;
 use App\Services\Sms\FakeSmsDriver;
 use App\Services\Subscription\SubscriptionService;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -39,6 +40,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Force HTTPS en production pour protéger les tokens Sanctum et les données en transit
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
     }
 }

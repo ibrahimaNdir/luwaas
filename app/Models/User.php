@@ -44,6 +44,7 @@ class User extends Authenticatable
         'phone_verified_at' => 'datetime',
         'phone_otp_expires_at' => 'datetime',
         'otp_attempts' => 'integer',
+
     ];
 
     // 🆕 Helpers OTP

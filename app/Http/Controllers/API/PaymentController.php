@@ -5,6 +5,10 @@ namespace App\Http\Controllers\API;
 use App\DTOs\PaymentInitiationData;
 use App\Events\BailSigne;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\InitiateAbonnementRequest;
+use App\Http\Requests\InitiateLoyerRequest;
+use App\Http\Requests\RenewAbonnementRequest;
+use App\Http\Requests\StorePaidManuallyRequest;
 use App\Models\Bail;
 use App\Models\Paiement;
 use App\Models\Plan;
@@ -37,15 +41,11 @@ class PaymentController extends Controller
     // INITIER ABONNEMENT (propriétaire)
     // ═══════════════════════════════════════════════
 
-    public function initierAbonnement(Request $request)
+    public function initierAbonnement(InitiateAbonnementRequest $request)
     {
         $proprietaire = $this->proprietaire($request);
 
-        $validated = $request->validate([
-            'plan_id' => 'required|exists:plans,id',
-            'operateur' => 'required|in:'.implode(',', config('luwaas.payment_methods.mobile_money')),
-            'telephone' => 'nullable|string|max:20',
-        ]);
+        $validated = $request->validated();
 
         $plan = Plan::findOrFail($validated['plan_id']);
 
@@ -127,15 +127,11 @@ class PaymentController extends Controller
     // RENOUVELER ABONNEMENT
     // ═════════════════════════════════════════════════
 
-    public function renouvelerAbonnement(Request $request)
+    public function renouvelerAbonnement(RenewAbonnementRequest $request)
     {
         $proprietaire = $this->proprietaire($request);
 
-        $validated = $request->validate([
-            'plan_id' => 'required|exists:plans,id',
-            'operateur' => 'required|in:'.implode(',', config('luwaas.payment_methods.mobile_money')),
-            'telephone' => 'nullable|string|max:20',
-        ]);
+        $validated = $request->validated();
 
         try {
             $response = $this->paymentService->renouvelerAbonnement(
@@ -168,14 +164,11 @@ class PaymentController extends Controller
     // INITIER LOYER (locataire)
     // ════════════════════════════════════════════════
 
-    public function initierLoyer(Request $request, int $paiementId)
+    public function initierLoyer(InitiateLoyerRequest $request, int $paiementId)
     {
         $locataireId = $this->locataireId($request);
 
-        $validated = $request->validate([
-            'operateur' => 'required|in:'.implode(',', config('luwaas.payment_methods.mobile_money')),
-            'telephone' => 'nullable|string|max:20',
-        ]);
+        $validated = $request->validated();
 
         $paiement = Paiement::with('bail')->findOrFail($paiementId);
 
@@ -437,7 +430,7 @@ class PaymentController extends Controller
     // PAIEMENT MANUEL (HORS LIGNE)
     // ═══════════════════════════════════════════════
 
-    public function markAsPaidManually(Request $request, int $id)
+    public function markAsPaidManually(StorePaidManuallyRequest $request, int $id)
     {
         $proprietaire = $this->proprietaire($request);
         $paiement = Paiement::with('bail.logement.propriete')->findOrFail($id);

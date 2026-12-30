@@ -431,4 +431,69 @@ class ProprietaireDashboardService
                     : 0,
             ]);
     }
+
+    /**
+     * Bilan comparatif mensuel : revenus perçus mois par mois,
+     * avec différence vs le mois précédent et tendance (upgrade/downgrade/stable).
+     *
+     * Réservé aux abonnements payants (appelé depuis le controller avec vérification de plan).
+     */
+    public function bilanComparatifMensuel(int $ownerId): array
+    {
+        $paiements = Paiement::whereHas('bail.logement.propriete', fn ($q) => $q->where('proprietaire_id', $ownerId))
+            ->where('statut', 'payé')
+            ->whereNotNull('date_paiement')
+            ->select('date_paiement', 'montant_paye')
+            ->get();
+
+        // Regrouper les montants perçus par mois (YYYY-MM)
+        $parMois = [];
+        foreach ($paiements as $p) {
+            $cle = \Carbon\Carbon::parse($p->date_paiement)->format('Y-m');
+            $parMois[$cle] = ($parMois[$cle] ?? 0) + (float) $p->montant_paye;
+        }
+
+        ksort($parMois); // tri chronologique
+
+        $resultats = [];
+        $precedent = null;
+
+        foreach ($parMois as $mois => $montant) {
+            $diff = null;
+            $pct = null;
+            $tendance = 'stable';
+
+            if ($precedent !== null) {
+                $diff = $montant - $precedent['montant'];
+                $pct = $precedent['montant'] > 0 ? round(($diff / $precedent['montant']) * 100, 2) : 0;
+                $tendance = $diff > 0 ? 'upgrade' : ($diff < 0 ? 'downgrade' : 'stable');
+            }
+
+            $resultats[] = [
+                'mois' => $mois,
+                'libelle' => \Carbon\Carbon::parse($mois . '-01')->translatedFormat('F Y'),
+                'montant_percu' => $montant,
+                'difference_vs_mois_precedent' => $diff,
+                'pourcentage_evolution' => $pct,
+                'tendance' => $tendance,
+            ];
+
+            $precedent = ['mois' => $mois, 'montant' => $montant];
+        }
+
+        $dernier = !empty($resultats) ? end($resultats) : null;
+        $avantDernier = count($resultats) >= 2 ? $resultats[count($resultats) - 2] : null;
+
+        return [
+            'bilan_comparatif' => array_values($resultats),
+            'resume' => [
+                'mois_courant' => $dernier['mois'] ?? null,
+                'montant_courant' => $dernier['montant_percu'] ?? 0,
+                'montant_mois_precedent' => $avantDernier['montant_percu'] ?? 0,
+                'difference' => $dernier['difference_vs_mois_precedent'] ?? 0,
+                'pourcentage' => $dernier['pourcentage_evolution'] ?? 0,
+                'tendance' => $dernier['tendance'] ?? 'aucune',
+            ],
+        ];
+    }
 }

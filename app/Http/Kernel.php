@@ -15,6 +15,8 @@ use App\Http\Middleware\LocataireMiddleware;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use App\Http\Middleware\ProprietaireMiddleware;
 use App\Http\Middleware\RedirectIfAuthenticated;
+use App\Http\Middleware\AuditUserAction;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrimStrings;
 use App\Http\Middleware\TrustProxies;
 use App\Http\Middleware\ValidateSignature;
@@ -74,6 +76,8 @@ class Kernel extends HttpKernel
             ForceJsonResponse::class,
             // \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
             ThrottleRequests::class.':api',
+            SecurityHeaders::class,
+            AuditUserAction::class,
             SubstituteBindings::class,
             TrackUserActivity::class,
 
@@ -107,5 +111,7 @@ class Kernel extends HttpKernel
         'admin' => AdminMiddleware::class,
         'feature' => CheckPlanFeature::class,
         'check.publication' => CheckPublicationQuota::class,
+        'security.headers' => SecurityHeaders::class,
+        'audit' => AuditUserAction::class,
     ];
 }
