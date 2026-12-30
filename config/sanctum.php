@@ -48,7 +48,7 @@ return [
     |
     */
 
-    'expiration' => 525600, // 1 an en minutes (tokens expirent, plus sécurisé que null)
+    'expiration' => 60, // 1 an en minutes (tokens expirent, plus sécurisé que null)
 
     /*
     |--------------------------------------------------------------------------

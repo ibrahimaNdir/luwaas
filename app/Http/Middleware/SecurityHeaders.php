@@ -31,6 +31,9 @@ class SecurityHeaders
         // Content Security Policy restrictive pour une API (pas de contenu mixte)
         $response->headers->set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none';");
 
+        // HSTS : forcer le navigateur à n'utiliser que HTTPS pendant 1 an
+        $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+
         // Permissions policy : désactive les fonctionnalités navigateur inutiles
         $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=(), payment=(), usb=()');
 
