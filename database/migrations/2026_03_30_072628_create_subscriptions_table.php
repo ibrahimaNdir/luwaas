@@ -25,10 +25,12 @@ return new class extends Migration
                 'cancelled',
                 'expired',
                 'free_trial',
+                'renewed',
             ])->default('pending'); // ✅ default = pending
 
             $table->enum('payment_gateway', [
                 'paydunya',   // aujourd'hui seulement PayDunya, extensible demain
+                'bictorys',
             ])->default('paydunya');
 
             $table->enum('payment_method', [

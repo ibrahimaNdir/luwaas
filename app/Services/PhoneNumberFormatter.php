@@ -7,13 +7,21 @@ class PhoneNumberFormatter
     /**
      * Format a phone number to E.164 format
      *
-     * @param  string  $phone  The phone number to format
-     * @return string The formatted E.164 phone number
+     * @param  string|null  $phone  The phone number to format
+     * @return string|null The formatted E.164 phone number, or null if null/empty input
      */
-    public static function formatE164(string $phone): string
+    public static function formatE164(?string $phone): ?string
     {
+        if ($phone === null || trim($phone) === '') {
+            return null;
+        }
+
         // Remove all non-digit characters
         $cleaned = preg_replace('/[^0-9]/', '', $phone);
+
+        if ($cleaned === '') {
+            return null;
+        }
 
         // If it starts with 0, it's a local Senegalese number (format: 07xxxxxxxx)
         if (preg_match('/^0/', $cleaned)) {
@@ -28,7 +36,7 @@ class PhoneNumberFormatter
         }
 
         // If it already starts with +, assume it's already in E.164 format
-        if (preg_match('/^\\+/', $phone)) {
+        if (preg_match('/^\+/', $phone)) {
             return $phone;
         }
 

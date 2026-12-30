@@ -28,8 +28,40 @@ class PayoutProcessorService
      */
     public function processPayout(Payout $payout): array
     {
+        // Idempotence : si le payout a déjà un external_reference, il a déjà été traité avec succès
+        if (! empty($payout->external_reference)) {
+            return [
+                'success' => true,
+                'message' => 'Déjà traité',
+                'payout' => $payout->fresh(),
+            ];
+        }
+
+        // Si le payout est en failed, vérifier qu'on peut retry (nombre de tentatives limité)
+        if ($payout->status === PaymentStatus::PAYOUT_FAILED) {
+            if ($payout->retry_count >= 5) {
+                return [
+                    'success' => false,
+                    'message' => 'Nombre de tentatives maximum atteint pour ce versement',
+                    'payout' => $payout->fresh(),
+                ];
+            }
+
+            // Vérifier le retry_at : ne pas retry avant l'heure
+            if ($payout->retry_at && $payout->retry_at->isFuture()) {
+                return [
+                    'success' => false,
+                    'message' => 'Versement en attente de retry planifié',
+                    'payout' => $payout->fresh(),
+                ];
+            }
+        }
+
         // Marquer comme en cours de traitement
-        $payout->update(['status' => PaymentStatus::PAYOUT_PROCESSING]);
+        $payout->update([
+            'status' => PaymentStatus::PAYOUT_PROCESSING,
+            'retry_count' => $payout->retry_count + 1,
+        ]);
 
         try {
             // Utiliser l'agrégateur actif configuré pour garantir que payin et payout utilisent le même agrégateur
@@ -50,14 +82,18 @@ class PayoutProcessorService
             $phoneNumber = PhoneNumberFormatter::formatE164($phoneNumber);
             $channel = $this->resolvePayoutChannel($payoutMethod, $payout->proprietaire);
 
+            // Générer une référence externe unique pour l'idempotence côté gateway
+            $externalReference = 'PAYOUT-' . $payout->proprietaire_id . '-' . $payout->period_start->format('Ymd') . '-' . $payout->period_end->format('Ymd') . '-' . strtoupper(substr(uniqid(), -6));
+
             // Effectuer le versement via le gateway approprié
-            $payoutResult = $gateway->directPayout($phoneNumber, $amount);
+            $payoutResult = $gateway->directPayout($phoneNumber, $amount, $externalReference);
 
             if ($payoutResult['success']) {
-                // Marquer comme complété
+                // Marquer comme complété avec la référence externe (idempotence)
                 $payout->update([
                     'status' => PaymentStatus::PAYOUT_COMPLETED,
                     'processed_at' => now(),
+                    'external_reference' => $payoutResult['external_reference'] ?? $externalReference,
                     'reference' => $payoutResult['external_reference'] ?? $payout->reference,
                 ]);
 
@@ -86,12 +122,20 @@ class PayoutProcessorService
                     'payout' => $payout->fresh(),
                 ];
             } else {
-                // Échec du versement
-                $payout->update(['status' => PaymentStatus::PAYOUT_FAILED]);
+                // Échec du versement : marquer comme failed et planifier un retry
+                $retryAt = now()->addMinutes(pow(2, $payout->retry_count) * 5); // backoff exponentiel
+
+                $payout->update([
+                    'status' => PaymentStatus::PAYOUT_FAILED,
+                    'failed_at' => now(),
+                    'retry_at' => $retryAt,
+                ]);
+
                 Log::error("Échec du versement {$payout->id} via {$gatewayKey}", [
                     'proprietaire_id' => $payout->proprietaire_id,
                     'error' => $payoutResult['error'] ?? 'Inconnu',
                     'gateway' => $gatewayKey,
+                    'retry_at' => $retryAt,
                 ]);
 
                 return [
@@ -100,10 +144,19 @@ class PayoutProcessorService
                 ];
             }
         } catch (\Exception $e) {
-            $payout->update(['status' => PaymentStatus::PAYOUT_FAILED]);
+            // En cas d'exception, planifier un retry
+            $retryAt = now()->addMinutes(pow(2, $payout->retry_count) * 5);
+
+            $payout->update([
+                'status' => PaymentStatus::PAYOUT_FAILED,
+                'failed_at' => now(),
+                'retry_at' => $retryAt,
+            ]);
+
             Log::error("Exception lors du traitement du versement {$payout->id}", [
                 'proprietaire_id' => $payout->proprietaire_id,
                 'exception' => $e->getMessage(),
+                'retry_at' => $retryAt,
             ]);
 
             return [
@@ -118,7 +171,7 @@ class PayoutProcessorService
      * Priorité:
      * 1. Número explicite dans la méthode de versement
      * 2. Téléphone préféré du propriétaire
-     * 3. Téléphone legacy du propriétaire
+     * 3. Téléphone legacy du propriétaire (rétrocompatibilité)
      * 4. Téléphone par défaut du système (devrait être géré ailleurs)
      */
     private function resolvePayoutPhone(PayoutMethod $payoutMethod, Proprietaire $proprietaire): string
@@ -166,7 +219,7 @@ class PayoutProcessorService
 
         // 3. Canal legacy du propriétaire (rétrocompatibilité avec champ existant)
         if (! empty($proprietaire->payout_channel)) {
-            return $proprietaire->payout_channel;
+            return $payoutMethod->payout_channel;
         }
 
         // 4. Fallback système global (configuration par défaut)
@@ -181,7 +234,16 @@ class PayoutProcessorService
      */
     public function processAllPendingPayouts(): array
     {
-        $pendingPayouts = Payout::where('status', PaymentStatus::PAYOUT_PENDING)->get();
+        $pendingPayouts = Payout::where('status', PaymentStatus::PAYOUT_PENDING)
+            ->orWhere(function ($query) {
+                $query->where('status', PaymentStatus::PAYOUT_FAILED)
+                    ->where('retry_count', '<', 5)
+                    ->where(function ($q) {
+                        $q->whereNull('retry_at')
+                            ->orWhere('retry_at', '<=', now());
+                    });
+            })
+            ->get();
         $results = [];
 
         foreach ($pendingPayouts as $payout) {

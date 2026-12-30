@@ -19,15 +19,15 @@ class PaymentStatus
     const PAYMENT_FAILED = 'échoué';
 
     // Subscription statuses
-    const SUBSCRIPTION_PENDING = 'en_attente';
+    const SUBSCRIPTION_PENDING = 'pending';
 
-    const SUBSCRIPTION_ACTIVE = 'actif';
+    const SUBSCRIPTION_ACTIVE = 'active';
 
-    const SUBSCRIPTION_FAILED = 'échoué';
+    const SUBSCRIPTION_FAILED = 'failed';
 
-    const SUBSCRIPTION_CANCELLED = 'annulé';
+    const SUBSCRIPTION_CANCELLED = 'cancelled';
 
-    const SUBSCRIPTION_RENEWED = 'renouvelé';
+    const SUBSCRIPTION_RENEWED = 'renewed';
 
     // Payout statuses
     const PAYOUT_PENDING = 'en_attente';

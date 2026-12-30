@@ -3,6 +3,8 @@
 namespace App\Gateways;
 
 use App\Contracts\PaymentGatewayInterface;
+use App\DTOs\PaymentInitiationData;
+use App\DTOs\PaymentResponseDTO;
 use App\Exceptions\PspFeeNotFoundException;
 use App\Models\CommissionRate;
 use App\Models\Transaction;
@@ -12,9 +14,9 @@ use Illuminate\Support\Facades\Log;
 
 class PayDunyaGateway implements PaymentGatewayInterface
 {
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
     // CONFIGURATION
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
 
     private function baseUrl(): string
     {
@@ -35,67 +37,180 @@ class PayDunyaGateway implements PaymentGatewayInterface
         ];
     }
 
-    // ═══════════════════════════════════════════
-    // INTERFACE MÉTHODES
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
+    // INITIATE CHECKOUT — SOFTPAY PAR OPÉRATEUR SÉNÉGALAIS
+    // ══════════════════════════════════════════════════
 
     /**
-     * Créer une invoice de paiement chez PayDunya.
+     * Créer une session de paiement via le SoftPay de PayDunya.
+     *
+     * Chaque opérateur sénégalais a son propre endpoint SoftPay.
+     * Le téléphone est transmis pour les opérateurs qui l'exigent.
+     *
+     * @param  PaymentInitiationData  $data  Données de l'initiation
+     * @return PaymentResponseDTO Données normalisées de la session de paiement
      */
-    public function initiateCheckout(Transaction $transaction, array $options): array
+    public function initiateCheckout(PaymentInitiationData $data): PaymentResponseDTO
     {
-        $response = Http::withHeaders($this->headers())
-            ->post($this->baseUrl().'/checkout-invoice/create', [
-                'invoice' => [
-                    'total_amount' => (int) $transaction->montant,
-                    'description' => $options['description'] ?? 'Paiement Luwaas',
-                ],
-                'store' => [
-                    'name' => config('app.name', 'Luwaas'),
-                    'tagline' => $options['store_tagline'] ?? 'Gestion locative',
-                ],
-                'actions' => [
-                    'cancel_url' => $options['cancel_url'] ?? config('app.url').'/paiement/annule',
-                    'return_url' => $options['return_url'] ?? config('app.url').'/paiement/succes',
-                    'callback_url' => $options['callback_url'] ?? config('app.url').'/api/webhook/paydunya',
-                ],
-                'custom_data' => $options['custom_data'] ?? [],
-            ]);
+        $endpoint = $this->resolveSoftPayEndpoint($data->operator);
 
-        if (! $response->successful() || ($response['response_code'] ?? null) !== '00') {
+        if ($endpoint === null) {
+            throw new \Exception("Opérateur non supporté par PayDunya : {$data->operator}");
+        }
+
+        $payload = $this->buildSoftPayPayload($data);
+
+        $response = Http::withHeaders($this->headers())
+            ->post($this->baseUrl().$endpoint, $payload);
+
+        if (! $response->successful()) {
             Log::error('PayDunya initiateCheckout failed', [
-                'transaction_id' => $transaction->id,
+                'reference' => $data->reference,
+                'operator' => $data->operator,
+                'endpoint' => $endpoint,
                 'response' => $response->json(),
             ]);
             throw new \Exception('Erreur PayDunya : '.($response['response_text'] ?? 'Inconnue'));
         }
 
-        $token = $response->json('token');
-        $paymentUrl = $response->json('response_text');
+        // Récupérer l'URL de paiement
+        try {
+            $json = $response->json();
 
-        $transaction->update(['gateway_token' => $token]);
+        if (! is_array($json)) {
+            throw new \Exception('Erreur PayDunya : réponse malformée');
+        }
+        } catch (\Throwable $e) {
+            throw new \Exception('Erreur PayDunya : réponse JSON malformée');
+        }
 
-        Log::info('PayDunya checkout créé', [
-            'transaction_id' => $transaction->id,
-            'token' => $token,
-        ]);
+        if (! is_array($json)) {
+            throw new \Exception('Erreur PayDunya : réponse malformée');
+        }
 
-        return [
-            'token' => $token,
-            'payment_url' => $paymentUrl,
-            'raw' => $response->json(),
-        ];
+        // Récupérer l'URL de paiement
+        $paymentUrl = $json['url'] ?? null;
+        $omUrl = $json['other_url']['om_url'] ?? null;
+        $maxitUrl = $json['other_url']['maxit_url'] ?? null;
+
+        // Récupérer le token de facture pour le suivi
+        $invoiceToken = $json['invoice_token'] ?? null;
+        if (! $invoiceToken) {
+            $invoiceToken = $json['token'] ?? null;
+        }
+
+        if (! $invoiceToken) {
+            throw new \Exception('Erreur PayDunya : token de facture manquant');
+        }
+
+        // Mettre à jour la transaction locale si on peut la retrouver
+        try {
+            $transaction = Transaction::where('reference', $data->reference)->first();
+            if ($transaction) {
+                $transaction->update([
+                    'gateway_token' => $invoiceToken,
+                    'payment_url' => $paymentUrl,
+                    'gateway_used' => $this->getName(),
+                ]);
+            }
+        } catch (\Exception $e) {
+            Log::warning('Impossible de mettre à jour la transaction: '.$e->getMessage());
+        }
+
+        return new PaymentResponseDTO(
+            transactionReference: $data->reference,
+            providerReference: $invoiceToken,
+            status: 'pending',
+            checkoutUrl: $paymentUrl,
+            deepLink: null,
+            qrCodeData: null,
+            qrCodeType: null,
+            phoneRequired: $this->requiresPhone($data->operator),
+            expiresAt: null,
+            instructions: 'Veuillez finaliser le paiement sur votre application mobile money.',
+            raw: $response->json(),
+        );
     }
+
+    // ═════════════════════════════════════════════════
+    // SOFTPAY ENDPOINTS PAR OPÉRATEUR
+    // ═════════════════════════════════════════════════
+
+    /**
+     * Résoudre l'endpoint SoftPay selon l'opérateur.
+     *
+     * @param  string  $operator  wave_money, orange_money, free_money, etc.
+     * @return string|null Endpoint SoftPay ou null si non supporté
+     */
+    private function resolveSoftPayEndpoint(string $operator): ?string
+    {
+        return match ($operator) {
+            'wave_money', 'wave' => '/softpay/wave-senegal',
+            'orange_money', 'orange' => '/softpay/new-orange-money-senegal',
+            'free_money', 'free' => '/softpay/free-money-senegal',
+            default => null,
+        };
+    }
+
+    /**
+     * Construire le payload SoftPay selon l'opérateur.
+     *
+     * @param  PaymentInitiationData $data
+     * @return array
+     */
+    private function buildSoftPayPayload(PaymentInitiationData $data): array
+    {
+        $payload = [
+            'amount' => (int) $data->amount,
+            'description' => $data->context['description'] ?? 'Paiement Luwaas',
+        ];
+
+        // Le numéro de téléphone est transmis selon l'opérateur
+        $phone = $data->phone;
+
+        switch ($data->operator) {
+            case 'wave_money':
+            case 'wave':
+                $payload['wave_senegal_fullName'] = $data->context['full_name'] ?? 'Client Luwaas';
+                $payload['wave_senegal_email'] = $data->context['email'] ?? '';
+                $payload['wave_senegal_phone'] = $phone ?? '';
+                $payload['wave_senegal_payment_token'] = $data->context['invoice_token'] ?? null;
+                break;
+
+            case 'orange_money':
+            case 'orange':
+                $payload['customer_name'] = $data->context['full_name'] ?? 'Client Luwaas';
+                $payload['customer_email'] = $data->context['email'] ?? '';
+                $payload['phone_number'] = $phone ?? '';
+                $payload['invoice_token'] = $data->context['invoice_token'] ?? null;
+                break;
+
+            case 'free_money':
+            case 'free':
+                $payload['customer_name'] = $data->context['full_name'] ?? 'Client Luwaas';
+                $payload['customer_email'] = $data->context['email'] ?? '';
+                $payload['phone_number'] = $phone ?? '';
+                $payload['payment_token'] = $data->context['invoice_token'] ?? null;
+                break;
+        }
+
+        return $payload;
+    }
+
+    // ═════════════════════════════════════════════════
+    // DIRECT PAYOUT
+    // ═════════════════════════════════════════════════
 
     /**
      * Envoyer de l'argent directement à un bailleur.
      */
-    public function directPayout(string $recipient, float $amount): array
+    public function directPayout(string $recipient, float $amount, string $externalReference = ''): array
     {
         $response = Http::withHeaders($this->headers())
             ->post($this->baseUrl().'/direct-pay/credit-account', [
                 'account_alias' => $recipient,
                 'amount' => (int) $amount,
+                'external_reference' => $externalReference,
             ]);
 
         if (! $response->successful()) {
@@ -112,8 +227,18 @@ class PayDunyaGateway implements PaymentGatewayInterface
         return $response->json();
     }
 
+    // ═════════════════════════════════════════════════
+    // WEBHOOK VERIFICATION
+    // ═════════════════════════════════════════════════
+
     /**
      * Vérifier l'authenticité d'un webhook PayDunya.
+     *
+     * Protocole IPN PayDunya documenté :
+     *   hash('sha512', master_key) comparé au champ data.hash
+     *   Comparaison sécurisée via hash_equals()
+     *
+     * Aucun mécanisme HMAC non documenté n'est utilisé.
      */
     public function verifyWebhook(Request $request): bool
     {
@@ -127,19 +252,27 @@ class PayDunyaGateway implements PaymentGatewayInterface
 
         $expectedHash = hash('sha512', $masterKey);
 
-        $headerHash = $request->header('PAYDUNYA-MASTER-KEY');
+        // Le protocole IPN PayDunya documente la comparaison de hash('sha512', master_key)
+        // avec le champ data.hash.
         $payloadHash = $request->input('data.hash');
-
-        if ($headerHash && hash_equals($expectedHash, $headerHash)) {
-            return true;
-        }
 
         if ($payloadHash && hash_equals($expectedHash, $payloadHash)) {
             return true;
         }
 
+        // Rétrocompatibilité : accepte également l'en-tête PAYDUNYA-MASTER-KEY
+        $headerHash = $request->header('PAYDUNYA-MASTER-KEY');
+
+        if ($headerHash && hash_equals($expectedHash, $headerHash)) {
+            return true;
+        }
+
         return false;
     }
+
+    // ═════════════════════════════════════════════════
+    // WEBHOOK NORMALISATION
+    // ═════════════════════════════════════════════════
 
     /**
      * Normaliser le payload webhook PayDunya.
@@ -182,8 +315,12 @@ class PayDunyaGateway implements PaymentGatewayInterface
         ];
     }
 
+    // ═════════════════════════════════════════════════
+    // PSP RATE
+    // ═════════════════════════════════════════════════
+
     /**
-     * Récupérer le taux PSP pour un opérateur.
+     * Récupérer le taux de commission PSP pour un opérateur.
      */
     public function getPspRate(string $operator): float
     {
@@ -205,9 +342,9 @@ class PayDunyaGateway implements PaymentGatewayInterface
         return (float) $rate;
     }
 
-    // ═══════════════════════════════════════════
-    // MÉTHODES UTILITAIRES (compat ascendante)
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
+    // METADATA
+    // ═════════════════════════════════════════════════
 
     /**
      * Get the gateway name.
@@ -215,5 +352,26 @@ class PayDunyaGateway implements PaymentGatewayInterface
     public function getName(): string
     {
         return 'paydunya';
+    }
+
+    /**
+     * Indique si PayDunya exige un numéro de téléphone pour initier un paiement.
+     * Certains opérateurs (Wave, Orange Money, Free Money) requièrent un téléphone.
+     */
+    public function requiresPhone(string $operator = ''): bool
+    {
+        $operator = strtolower($operator);
+
+        if ($operator === 'wave_money' || $operator === 'wave') {
+            return true;
+        }
+        if ($operator === 'orange_money' || $operator === 'orange') {
+            return true;
+        }
+        if ($operator === 'free_money' || $operator === 'free') {
+            return true;
+        }
+
+        return false;
     }
 }

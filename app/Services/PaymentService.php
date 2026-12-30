@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Constants\PaymentStatus;
+use App\DTOs\PaymentInitiationData;
+use App\DTOs\PaymentResponseDTO;
 use App\Models\Paiement;
 use App\Models\Plan;
 use App\Models\Proprietaire;
@@ -20,18 +22,18 @@ class PaymentService
         $this->gatewayResolver = $gatewayResolver;
     }
 
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
     // PLANS
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
 
     public function getPlans(): Collection
     {
         return Plan::where('is_active', true)->orderBy('price_xof')->get();
     }
 
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
     // VALIDATION
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
 
     public function validerInitiationLoyer(Paiement $paiement, int $locataireId): ?array
     {
@@ -93,26 +95,26 @@ class PaymentService
         return null;
     }
 
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
     // LOYER
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
 
-    public function initierLoyer(Paiement $paiement, string $operateur, ?string $telephone, string $ip): array
+    public function initierLoyer(Paiement $paiement, PaymentInitiationData $data): PaymentResponseDTO
     {
         $erreur = $this->validerInitiationLoyer($paiement, $paiement->locataire_id);
         if ($erreur) {
-            return $erreur;
+            throw new \Exception($erreur['message']);
         }
 
         $transaction = Transaction::create([
             'type' => 'rent_payment',
             'paiement_id' => $paiement->id,
-            'mode_paiement' => $operateur,
-            'montant' => $paiement->montant_attendu,
+            'mode_paiement' => $data->operator,
+            'montant' => $data->amount,
             'statut' => PaymentStatus::PENDING,
             'reference' => $this->genererReference('LOYER', $paiement->bail_id, $paiement->id),
-            'telephone_payeur' => $telephone,
-            'ip_address' => $ip,
+            'telephone_payeur' => $data->phone,
+            'ip_address' => $data->context['ip_address'] ?? null,
             'date_transaction' => now(),
             'expire_at' => now()->addMinutes(
                 App::environment('local', 'testing')
@@ -122,31 +124,18 @@ class PaymentService
         ]);
 
         $gateway = $this->gatewayResolver->getActiveGateway();
-        $formattedPhone = PhoneNumberFormatter::formatE164($telephone);
+        $response = $gateway->initiateCheckout($data);
 
-        $options = [
-            'description' => 'Paiement loyer Luwaas',
-            'store_tagline' => config('app.tagline', 'Gestion locative'),
-            'cancel_url' => config('app.url').'/paiement/annule',
-            'return_url' => config('app.url').'/paiement/succes',
-            'callback_url' => config('app.url').'/api/webhook/'.strtolower($gateway->getName()),
-            'channel' => $operateur,
-        ];
-        $paymentResult = $gateway->initiateCheckout($transaction, $options);
-
-        if (! $paymentResult['success']) {
+        if (empty($response->providerReference)) {
             $transaction->update(['statut' => PaymentStatus::FAILED]);
 
-            return [
-                'message' => 'Erreur lors de l\'initiation du paiement : '.$paymentResult['error'],
-                'status' => 500,
-            ];
+            throw new \Exception('Erreur lors de l\'initiation du paiement : token manquant');
         }
 
         $transaction->update([
             'gateway_used' => $gateway->getName(),
-            'gateway_token' => $paymentResult['token'] ?? null,
-            'lien_paiement' => $paymentResult['payment_url'] ?? null,
+            'gateway_token' => $response->providerReference,
+            'payment_url' => $response->checkoutUrl,
             'expire_at' => now()->addMinutes(
                 App::environment('local', 'testing')
                     ? config('luwaas.sandbox.payment_timeout_minutes')
@@ -157,29 +146,29 @@ class PaymentService
 
         $transaction->refresh();
 
-        return [$transaction, $paymentResult];
+        return $response;
     }
 
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
     // ABONNEMENT
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
 
-    public function initierAbonnement(Subscription $subscription, string $operateur, ?string $telephone, string $ip): array
+    public function initierAbonnement(Subscription $subscription, PaymentInitiationData $data): PaymentResponseDTO
     {
         $erreur = $this->validerInitiationAbonnement($subscription);
         if ($erreur) {
-            return $erreur;
+            throw new \Exception($erreur['message']);
         }
 
         $transaction = Transaction::create([
             'type' => 'subscription_payment',
             'subscription_id' => $subscription->id,
-            'mode_paiement' => $operateur,
-            'montant' => $subscription->amount,
+            'mode_paiement' => $data->operator,
+            'montant' => $data->amount,
             'statut' => PaymentStatus::PENDING,
             'reference' => $this->genererReference('SUB', $subscription->proprietaire_id, $subscription->id),
-            'telephone_payeur' => $telephone,
-            'ip_address' => $ip,
+            'telephone_payeur' => $data->phone,
+            'ip_address' => $data->context['ip_address'] ?? null,
             'date_transaction' => now(),
             'expire_at' => now()->addMinutes(
                 App::environment('local', 'testing')
@@ -189,31 +178,18 @@ class PaymentService
         ]);
 
         $gateway = $this->gatewayResolver->getActiveGateway();
-        $formattedPhone = PhoneNumberFormatter::formatE164($telephone);
+        $response = $gateway->initiateCheckout($data);
 
-        $options = [
-            'description' => 'Paiement abonnement Luwaas',
-            'store_tagline' => config('app.tagline', 'Gestion locative'),
-            'cancel_url' => config('app.url').'/paiement/annule',
-            'return_url' => config('app.url').'/paiement/succes',
-            'callback_url' => config('app.url').'/api/webhook/'.strtolower($gateway->getName()),
-            'channel' => $operateur,
-        ];
-        $paymentResult = $gateway->initiateCheckout($transaction, $options);
-
-        if (! $paymentResult['success']) {
+        if (empty($response->providerReference)) {
             $transaction->update(['statut' => PaymentStatus::FAILED]);
 
-            return [
-                'message' => 'Erreur lors de l\'initiation du paiement : '.$paymentResult['error'],
-                'status' => 500,
-            ];
+            throw new \Exception('Erreur lors de l\'initiation du paiement : token manquant');
         }
 
         $transaction->update([
             'gateway_used' => $gateway->getName(),
-            'gateway_token' => $paymentResult['token'] ?? null,
-            'lien_paiement' => $paymentResult['payment_url'] ?? null,
+            'gateway_token' => $response->providerReference,
+            'payment_url' => $response->checkoutUrl,
             'expire_at' => now()->addMinutes(
                 App::environment('local', 'testing')
                     ? config('luwaas.sandbox.payment_timeout_minutes')
@@ -224,18 +200,18 @@ class PaymentService
 
         $subscription->update([
             'payment_gateway' => $gateway->getName(),
-            'payment_method' => $operateur,
+            'payment_method' => $data->operator,
             'gateway_token' => $transaction->gateway_token,
         ]);
 
         $transaction->refresh();
 
-        return [$transaction, $paymentResult];
+        return $response;
     }
 
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
     // ANNULER ABONNEMENT
-    // ════════════════════════════════════════════════
+    // ══════════════════════════════════════════════════
 
     public function annulerAbonnement(Proprietaire $proprietaire): bool
     {
@@ -258,11 +234,11 @@ class PaymentService
         return true;
     }
 
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
     // RENOUVELER ABONNEMENT
-    // ════════════════════════════════════════════════
+    // ══════════════════════════════════════════════════
 
-    public function renouvelerAbonnement(Proprietaire $proprietaire, int $planId, string $operateur, ?string $telephone, string $ip): array
+    public function renouvelerAbonnement(Proprietaire $proprietaire, int $planId, string $operateur, ?string $telephone, string $ip): PaymentResponseDTO
     {
         $oldSubscription = Subscription::where('proprietaire_id', $proprietaire->id)
             ->where('status', PaymentStatus::SUBSCRIPTION_ACTIVE)
@@ -275,12 +251,32 @@ class PaymentService
 
         $subscription = $this->creerSubscription($proprietaire, $planId, $operateur);
 
-        return $this->initierAbonnement($subscription, $operateur, $telephone, $ip);
+        $data = new PaymentInitiationData(
+            amount: $subscription->amount,
+            currency: 'XOF',
+            reference: 'SUB-RENEW-' . $subscription->id,
+            contextId: $subscription->id,
+            contextType: 'subscription_payment',
+            operator: $operateur,
+            journey: 'phone_push',
+            phone: $telephone,
+            context: [
+                'description' => 'Renouvellement abonnement Luwaas',
+                'store_tagline' => config('app.tagline', 'Gestion locative'),
+                'cancel_url' => config('app.url').'/paiement/annule',
+                'return_url' => config('app.url').'/paiement/succes',
+                'callback_url' => config('app.url').'/api/webhook/paydunya',
+                'custom_data' => [],
+                'ip_address' => $ip,
+            ],
+        );
+
+        return $this->initierAbonnement($subscription, $data);
     }
 
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
     // CRÉER ABONNEMENT
-    // ════════════════════════════════════════════════
+    // ══════════════════════════════════════════════════
 
     public function creerSubscription(Proprietaire $proprietaire, int $planId, string $operateur): Subscription
     {
@@ -299,9 +295,9 @@ class PaymentService
         ]);
     }
 
-    // ════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
     // HELPERS PRIVÉS
-    // ════════════════════════════════════════════════
+    // ══════════════════════════════════════════════════
 
     private function genererReference(string $prefix, int $contextId, int $modelId): string
     {

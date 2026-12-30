@@ -232,18 +232,19 @@ class LocataireTest extends TestCase
 
         $this->mock(\App\Services\PaymentService::class, function ($mock) {
             $mock->shouldReceive('validerInitiationLoyer')->andReturn(null);
-            $mock->shouldReceive('initierLoyer')->andReturn([
-                (object)[
-                    'id'            => 99,
-                    'type'          => 'loyer',
-                    'reference'     => 'REF-99',
-                    'paydunyaToken' => 'token-test',
-                    'montant'       => 150000,
-                    'mode_paiement' => 'wave',
-                    'statut'        => 'pending'
-                ],
-                ['payment_url' => 'http://paydunya.test']
-            ]);
+            $mock->shouldReceive('initierLoyer')->andReturn(new \App\DTOs\PaymentResponseDTO(
+                transactionReference: 'TEST-REF',
+                providerReference: 'PROV-TOKEN',
+                status: 'pending',
+                checkoutUrl: 'http://paydunya.test/checkout/abc123',
+                deepLink: null,
+                qrCodeData: null,
+                qrCodeType: null,
+                phoneRequired: false,
+                expiresAt: null,
+                instructions: 'Paiement en attente',
+                raw: []
+            ));
         });
 
         $response = $this->withToken($token)->postJson("/api/locataire/paiements/{$bp['paiement']->id}/initier", [

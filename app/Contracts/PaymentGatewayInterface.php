@@ -2,7 +2,8 @@
 
 namespace App\Contracts;
 
-use App\Models\Transaction;
+use App\DTOs\PaymentInitiationData;
+use App\DTOs\PaymentResponseDTO;
 use Illuminate\Http\Request;
 
 /**
@@ -18,24 +19,24 @@ use Illuminate\Http\Request;
 interface PaymentGatewayInterface
 {
     /**
-     * Créer une invoice de paiement chez l'agrégateur.
+     * Créer une session de paiement chez l'agrégateur.
      *
-     * @param  Transaction  $transaction  La transaction locale (déjà créée en DB)
-     * @param  array  $options  description, store_tagline, cancel_url, return_url, callback_url
-     * @return array ['token' => '...', 'payment_url' => '...', 'raw' => [...]]
+     * @param  PaymentInitiationData  $data  Données d'initiation (montant, référence, opérateur, parcours, téléphone optionnel…)
+     * @return PaymentResponseDTO Données normalisées de la session de paiement (URL, deep link, QR code, etc.)
      */
-    public function initiateCheckout(Transaction $transaction, array $options): array;
+    public function initiateCheckout(PaymentInitiationData $data): PaymentResponseDTO;
 
     /**
      * Envoyer de l'argent directement sur le compte mobile d'un destinataire (reversement bailleur).
      *
-     * @param  string  $recipient  Numéro de téléphone ou alias du bailleur
-     * @param  float  $amount  Montant net à reverser (déjà déduit de la commission Luwaas)
+     * @param  string  $recipient         Numéro de téléphone ou alias du bailleur
+     * @param  float   $amount            Montant net à reverser (déjà déduit de la commission Luwaas)
+     * @param  string  $externalReference Référence externe unique pour l'idempotence
      * @return array Réponse brute du gateway
      *
      * @throws \Exception Si le reversement échoue
      */
-    public function directPayout(string $recipient, float $amount): array;
+    public function directPayout(string $recipient, float $amount, string $externalReference = ''): array;
 
     /**
      * Vérifier l'authenticité d'un webhook entrant.
@@ -50,11 +51,11 @@ interface PaymentGatewayInterface
      * indépendant de l'agrégateur.
      *
      * @return array [
-     *               'token'           => string,   // identifiant unique de la transaction chez le gateway
-     *               'status'          => string,   // 'completed' | 'failed' | 'cancelled' | 'pending'
-     *               'amount'          => float,    // montant reçu
-     *               'transaction_ref' => string,   // référence interne du gateway
-     *               ]
+     *              'token'           => string,   // identifiant unique de la transaction chez le gateway
+     *              'status'          => string,   // 'completed' | 'failed' | 'cancelled' | 'pending'
+     *              'amount'          => float,    // montant reçu
+     *              'transaction_ref' => string,   // référence interne du gateway
+     *              ]
      */
     public function normalizeWebhookPayload(Request $request): array;
 
@@ -73,4 +74,11 @@ interface PaymentGatewayInterface
      * @return string Gateway identifier (e.g., 'paydunya', 'bictorys')
      */
     public function getName(): string;
+
+    /**
+     * Indique si ce prestataire exige un numéro de téléphone pour initier un paiement.
+     *
+     * @return bool true si un numéro de téléphone est obligatoire
+     */
+    public function requiresPhone(): bool;
 }

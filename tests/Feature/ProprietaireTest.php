@@ -754,18 +754,19 @@ class ProprietaireTest extends TestCase
         $this->mock(\App\Services\PaymentService::class, function ($mock) {
             $mock->shouldReceive('creerSubscription')->andReturn(new \App\Models\Subscription(['id' => 999]));
             $mock->shouldReceive('validerInitiationAbonnement')->andReturn(null);
-            $mock->shouldReceive('initierAbonnement')->andReturn([
-                (object)[
-                    'id'            => 100,
-                    'type'          => 'abonnement',
-                    'reference'     => 'REF-ABO-100',
-                    'paydunyaToken' => 'token-test',
-                    'montant'       => 10000,
-                    'mode_paiement' => 'wave',
-                    'statut'        => 'pending'
-                ],
-                ['payment_url' => 'http://paydunya.test']
-            ]);
+            $mock->shouldReceive('initierAbonnement')->andReturn(new \App\DTOs\PaymentResponseDTO(
+                transactionReference: 'SUB-999',
+                providerReference: 'token-test',
+                status: 'pending',
+                checkoutUrl: 'http://paydunya.test/checkout/abc123',
+                deepLink: null,
+                qrCodeData: null,
+                qrCodeType: null,
+                phoneRequired: false,
+                expiresAt: null,
+                instructions: 'Paiement en attente',
+                raw: []
+            ));
         });
 
         $response = $this->withToken($token)->postJson('/api/abonnements/initier', [

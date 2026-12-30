@@ -3,6 +3,8 @@
 namespace App\Gateways;
 
 use App\Contracts\PaymentGatewayInterface;
+use App\DTOs\PaymentInitiationData;
+use App\DTOs\PaymentResponseDTO;
 use App\Exceptions\PspFeeNotFoundException;
 use App\Models\CommissionRate;
 use App\Models\Transaction;
@@ -12,71 +14,145 @@ use Illuminate\Support\Facades\Log;
 
 class BictorysGateway implements PaymentGatewayInterface
 {
-    // ═══════════════════════════════════════════
-    // INTERFACE MÉTHODES
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
+    // CONFIGURATION
+    // ═════════════════════════════════════════════════
+
+    private function baseUrl(): string
+    {
+        return config('services.bictorys.api_url') ?? '';
+    }
+
+    private function apiKey(): string
+    {
+        return config('services.bictorys.api_key') ?? '';
+    }
+
+    private function privateKey(): string
+    {
+        return config('services.bictorys.private_key') ?? '';
+    }
+
+    private function webhookSecret(): string
+    {
+        return config('services.bictorys.webhook_secret') ?? '';
+    }
+
+    // ═════════════════════════════════════════════════
+    // INITIATE CHECKOUT — CHECKOUT HÉBERGÉ OU DIRECT API
+    // ═════════════════════════════════════════════════
 
     /**
-     * Créer une invoice de paiement chez Bictorys.
+     * Créer une session de paiement chez Bictorys.
+     *
+     * Deux modes :
+     *   - Checkout hébergé (POST /v1/charges sans payment_type)
+     *   - Direct API (POST /v1/charges?payment_type={type})
+     *
+     * @param  PaymentInitiationData  $data  Données de l'initiation
+     * @return PaymentResponseDTO Données normalisées de la session de paiement
      */
-    public function initiateCheckout(Transaction $transaction, array $options): array
+    public function initiateCheckout(PaymentInitiationData $data): PaymentResponseDTO
     {
-        $apiUrl = config('services.bictorys.api_url');
-        $apiKey = config('services.bictorys.api_key');
-        $privateKey = config('services.bictorys.private_key');
+        $apiUrl = $this->baseUrl();
+        $apiKey = $this->apiKey();
 
-        if (! $apiUrl || ! $apiKey || ! $privateKey) {
+        if (! $apiUrl || ! $apiKey) {
             throw new \Exception('Configuration Bictorys manquante');
+        }
+
+        $url = $apiUrl.'/pay/v1/charges';
+        $includePaymentType = false;
+        $paymentType = $data->operator;
+
+        // Vérifier si le parcours est Direct API (avec opérateur spécifique)
+        // ou Checkout hébergé (sans payment_type)
+        if ($data->operator && in_array($data->operator, ['wave_money', 'orange_money', 'maxit'])) {
+            $includePaymentType = true;
+        }
+
+        $payload = [
+            'amount' => (int) $data->amount,
+            'currency' => 'XOF',
+            'paymentReference' => $data->reference,
+            'successRedirectUrl' => $data->context['return_url'] ?? config('app.url').'/paiement/succes',
+            'ErrorRedirectUrl' => $data->context['cancel_url'] ?? config('app.url').'/paiement/annule',
+            'customerObject' => [
+                'fullName' => $data->context['full_name'] ?? 'Client Luwaas',
+                'email' => $data->context['email'] ?? '',
+                'phoneNumber' => $data->phone ?: null,
+            ],
+        ];
+
+        if ($includePaymentType && $paymentType) {
+            $url .= '?payment_type='.urlencode($paymentType);
         }
 
         $response = Http::withHeaders([
             'Authorization' => 'Bearer '.$apiKey,
             'Content-Type' => 'application/json',
-        ])->post($apiUrl.'/v1/checkout/create', [
-            'amount' => (int) $transaction->montant,
-            'currency' => 'XOF',
-            'external_id' => $transaction->reference,
-            'phone_number' => $this->getPhoneNumberFromTransaction($transaction),
-            'narration' => $options['description'] ?? 'Paiement Luwaas',
-            'channel' => $options['channel'] ?? 'wave',
-        ]);
+        ])->post($url, $payload);
 
         if (! $response->successful()) {
             Log::error('Bictorys initiateCheckout failed', [
-                'transaction_id' => $transaction->id,
+                'reference' => $data->reference,
+                'operator' => $data->operator,
+                'url' => $url,
                 'response' => $response->json(),
             ]);
             throw new \Exception('Erreur Bictorys : '.($response['response_text'] ?? 'Inconnue'));
         }
 
         $result = $response->json();
-        $token = $result['token'] ?? null;
-        $paymentUrl = $result['payment_url'] ?? $result['redirect_url'] ?? null;
 
-        $transaction->update(['gateway_token' => $token]);
+        $transactionId = $result['transactionId'] ?? null;
+        $redirectUrl = $result['redirectUrl'] ?? null;
+        $link = $result['link'] ?? null;
+        $qrCode = $result['qrCode'] ?? null;
+        $message = $result['message'] ?? null;
 
-        Log::info('Bictorys checkout créé', [
-            'transaction_id' => $transaction->id,
-            'token' => $token,
-        ]);
+        // Mettre à jour la transaction locale si on peut la retrouver
+        try {
+            $transaction = Transaction::where('reference', $data->reference)->first();
+            if ($transaction) {
+                $transaction->update([
+                    'gateway_token' => $transactionId,
+                    'payment_url' => $redirectUrl,
+                    'gateway_used' => $this->getName(),
+                ]);
+            }
+        } catch (\Exception $e) {
+            Log::warning('Impossible de mettre à jour la transaction: '.$e->getMessage());
+        }
 
-        return [
-            'token' => $token,
-            'payment_url' => $paymentUrl,
-            'raw' => $result,
-        ];
+        return new PaymentResponseDTO(
+            transactionReference: $data->reference,
+            providerReference: $transactionId,
+            status: 'pending',
+            checkoutUrl: $redirectUrl,
+            deepLink: $link,
+            qrCodeData: $qrCode,
+            qrCodeType: $qrCode !== null ? 'base64' : null,
+            phoneRequired: $this->requiresPhone($data->operator),
+            expiresAt: null,
+            instructions: $message ?? null,
+            raw: $result,
+        );
     }
+
+    // ═════════════════════════════════════════════════
+    // DIRECT PAYOUT
+    // ═════════════════════════════════════════════════
 
     /**
      * Envoyer de l'argent directement au compte mobile d'un bailleur.
      */
-    public function directPayout(string $recipient, float $amount): array
+    public function directPayout(string $recipient, float $amount, string $externalReference = ''): array
     {
-        $apiUrl = config('services.bictorys.api_url');
-        $apiKey = config('services.bictorys.api_key');
-        $privateKey = config('services.bictorys.private_key');
+        $apiUrl = $this->baseUrl();
+        $apiKey = $this->apiKey();
 
-        if (! $apiUrl || ! $apiKey || ! $privateKey) {
+        if (! $apiUrl || ! $apiKey) {
             throw new \Exception('Configuration Bictorys manquante');
         }
 
@@ -90,7 +166,7 @@ class BictorysGateway implements PaymentGatewayInterface
             'currency' => 'XOF',
             'phone_number' => $phoneNumber,
             'narration' => 'Paiement loyer Luwaas',
-            'reference' => uniqid(),
+            'reference' => $externalReference ?: uniqid(),
         ]);
 
         if (! $response->successful()) {
@@ -107,12 +183,27 @@ class BictorysGateway implements PaymentGatewayInterface
         return $response->json();
     }
 
+    // ═════════════════════════════════════════════════
+    // WEBHOOK VERIFICATION
+    // ═════════════════════════════════════════════════
+
     /**
      * Vérifier l'authenticité d'un webhook Bictorys.
+     *
+     * Deux modes documentés :
+     *
+     * Mode statique :
+     *   - Header X-Secret-Key comparé à BICTORYS_WEBHOOK_SECRET.
+     *
+     * Mode HMAC activé :
+     *   - Header X-Webhook-Signature au format sha256=<hex>
+     *   - Header X-Webhook-Timestamp
+     *   - HMAC-SHA256 du contenu "${timestamp}.${rawBody}" avec BICTORYS_WEBHOOK_SECRET
+     *   - Tolérance temporelle de cinq minutes.
      */
     public function verifyWebhook(Request $request): bool
     {
-        $webhookSecret = config('services.bictorys.webhook_secret');
+        $webhookSecret = $this->webhookSecret();
 
         if (! $webhookSecret) {
             Log::error('Bictorys webhook secret missing in configuration');
@@ -127,25 +218,57 @@ class BictorysGateway implements PaymentGatewayInterface
             return false;
         }
 
-        $signature = $request->header('BICTORYS-SIGNATURE');
-        if (! $signature) {
-            Log::warning('BICTORYS-SIGNATURE header missing in webhook request');
+        // Mode HMAC activé : X-Webhook-Signature + X-Webhook-Timestamp
+        $hmacSignature = $request->header('X-Webhook-Signature')
+            ?? $request->server->get('HTTP_X_WEBHOOK_SIGNATURE');
+        $timestamp = $request->header('X-Webhook-Timestamp')
+            ?? $request->server->get('HTTP_X_WEBHOOK_TIMESTAMP');
+
+        if ($hmacSignature && $timestamp) {
+            $requestTime = \Carbon\Carbon::createFromTimestamp($timestamp);
+            $now = \Carbon\Carbon::now();
+
+            if (abs($now->diffInSeconds($requestTime)) > 300) {
+                Log::warning('Bictorys webhook timestamp expired');
+
+                return false;
+            }
+
+            $expectedSignature = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$payload, $webhookSecret);
+
+            if (hash_equals($expectedSignature, $hmacSignature)) {
+                return true;
+            }
+
+            Log::warning('Bictorys HMAC signature mismatch');
 
             return false;
         }
 
-        $expectedSignature = hash_hmac('sha256', $payload, $webhookSecret);
+        // Mode statique : X-Secret-Key
+        $secretKey = $request->header('X-Secret-Key')
+            ?? $request->server->get('HTTP_X_SECRET_KEY');
 
-        return hash_equals($expectedSignature, $signature);
+        if ($secretKey && hash_equals($webhookSecret, $secretKey)) {
+            return true;
+        }
+
+        Log::warning('Bictorys webhook: no valid signature or secret key found');
+
+        return false;
     }
+
+    // ═════════════════════════════════════════════════
+    // WEBHOOK NORMALISATION
+    // ═════════════════════════════════════════════════
 
     /**
      * Normaliser le payload webhook Bictorys.
      */
     public function normalizeWebhookPayload(Request $request): array
     {
-        $token = $request->input('data.token')
-            ?? $request->input('transaction_token')
+        $token = $request->input('data.transaction_id')
+            ?? $request->input('data.token')
             ?? $request->input('token')
             ?? '';
 
@@ -182,8 +305,12 @@ class BictorysGateway implements PaymentGatewayInterface
         ];
     }
 
+    // ═════════════════════════════════════════════════
+    // PSP RATE
+    // ════════════════════════════════════════════════
+
     /**
-     * Récupérer le taux PSP pour un opérateur.
+     * Récupérer le taux de commission PSP pour un opérateur.
      */
     public function getPspRate(string $operator): float
     {
@@ -205,9 +332,9 @@ class BictorysGateway implements PaymentGatewayInterface
         return (float) $rate;
     }
 
-    // ═══════════════════════════════════════════
-    // MÉTHODES UTILITAIRES
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
+    // METADATA
+    // ═════════════════════════════════════════════════
 
     /**
      * Get the gateway name.
@@ -218,40 +345,57 @@ class BictorysGateway implements PaymentGatewayInterface
     }
 
     /**
-     * Récupère le numéro de téléphone depuis la transaction.
+     * Indique si Bictorys exige un numéro de téléphone pour initier un paiement.
+     * Certains opérateurs (Wave, Orange Money, Maxit) requièrent un téléphone dans le Direct API.
      */
-    private function getPhoneNumberFromTransaction(Transaction $transaction): string
+    public function requiresPhone(string $operator = ''): bool
     {
-        if (isset($transaction->paiement) && $transaction->paiement
-            && isset($transaction->paiement->bail) && $transaction->paiement->bail
-            && isset($transaction->paiement->bail->logement) && $transaction->paiement->bail->logement
-            && isset($transaction->paiement->bail->logement->propriete) && $transaction->paiement->bail->logement->propriete
-            && isset($transaction->paiement->bail->logement->propriete->proprietaire) && $transaction->paiement->bail->logement->propriete->proprietaire
-            && ! empty($transaction->paiement->bail->logement->propriete->proprietaire->telephone)
-        ) {
-            return $transaction->paiement->bail->logement->propriete->proprietaire->telephone;
+        $operator = strtolower($operator);
+
+        if ($operator === 'wave_money' || $operator === 'wave') {
+            return false; // Le paiement direct Wave ne requiert pas de téléphone selon la doc Bictorys
+        }
+        if ($operator === 'orange_money' || $operator === 'orange') {
+            return false;
+        }
+        if ($operator === 'maxit') {
+            return false;
         }
 
-        return '';
+        return true;
     }
+
+    // ════════════════════════════════════════════════
+    // UTILITAIRES PRIVÉS
+    // ════════════════════════════════════════════════
 
     /**
      * Normalise un numéro sénégalais au format E.164 (+221XXXXXXXXX).
      */
     private function normalizePhoneNumber(string $phoneNumber): string
     {
-        if (preg_match('/^\+221/', $phoneNumber)) {
-            return $phoneNumber;
+        if ($phoneNumber === null || trim($phoneNumber) === '') {
+            return '';
         }
 
-        if (preg_match('/^0/', $phoneNumber)) {
-            return '+221'.substr($phoneNumber, 1);
+        $cleaned = preg_replace('/[^0-9]/', '', $phoneNumber);
+
+        if ($cleaned === '') {
+            return '';
         }
 
-        if (preg_match('/^221/', $phoneNumber)) {
-            return '+'.$phoneNumber;
+        if (preg_match('/^\+221/', $cleaned)) {
+            return $cleaned;
         }
 
-        return '+221'.$phoneNumber;
+        if (preg_match('/^221/', $cleaned)) {
+            return '+'.$cleaned;
+        }
+
+        if (preg_match('/^0/', $cleaned)) {
+            return '+221'.substr($cleaned, 1);
+        }
+
+        return '+221'.$cleaned;
     }
 }

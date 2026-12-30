@@ -88,4 +88,9 @@ class Proprietaire extends Model
     {
         return $this->hasMany(PayoutMethod::class);
     }
+
+    public function payouts()
+    {
+        return $this->hasMany(Payout::class);
+    }
 }

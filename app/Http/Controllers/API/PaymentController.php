@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\API;
 
+use App\DTOs\PaymentInitiationData;
 use App\Events\BailSigne;
 use App\Http\Controllers\Controller;
 use App\Models\Bail;
 use App\Models\Paiement;
 use App\Models\Plan;
+use App\Models\Proprietaire;
 use App\Models\Transaction;
 use App\Services\BailService;
 use App\Services\PaymentService;
@@ -19,9 +21,9 @@ class PaymentController extends Controller
 {
     public function __construct(protected PaymentService $paymentService) {}
 
-    // ═══════════════════════════════════════════
+    // ════════════════════════════════════════════
     // PLANS
-    // ═══════════════════════════════════════════
+    // ══════════════════════════════════════════════
 
     public function plans()
     {
@@ -31,9 +33,9 @@ class PaymentController extends Controller
         ]);
     }
 
-    // ═══════════════════════════════════════════
-    // INITIER ABONNEMENT
-    // ═══════════════════════════════════════════
+    // ════════════════════════════════════════════════
+    // INITIER ABONNEMENT (propriétaire)
+    // ═══════════════════════════════════════════════
 
     public function initierAbonnement(Request $request)
     {
@@ -65,15 +67,21 @@ class PaymentController extends Controller
             );
         }
 
+        $data = $this->buildInitiationData(
+            $proprietaire->user,
+            $validated['operateur'],
+            $validated['telephone'] ?? null,
+            $request->ip(),
+            (float) ($subscription->amount ?? 0),
+            'subscription_payment',
+            $subscription->reference ?? $this->genererReference('SUB', (int) ($subscription->id ?? 0), (int) ($subscription->id ?? 0)),
+            (int) ($subscription->id ?? 0)
+        );
+
         try {
-            [$transaction, $paymentData] = $this->paymentService->initierAbonnement(
-                $subscription,
-                $validated['operateur'],
-                $validated['telephone'] ?? null,
-                $request->ip()
-            );
+            $response = $this->paymentService->initierAbonnement($subscription, $data);
         } catch (\Exception $e) {
-            Log::error('❌ Erreur initiation abonnement : '.$e->getMessage());
+            Log::error('Erreur initiation abonnement : '.$e->getMessage());
 
             return response()->json(['message' => 'Erreur lors de l\'initiation. Réessayez.'], 500);
         }
@@ -83,21 +91,20 @@ class PaymentController extends Controller
             'message' => 'Paiement abonnement initié.',
             'subscription_id' => $subscription->id,
             'transaction' => [
-                'id' => $transaction->id,
-                'type' => $transaction->type,
-                'reference' => $transaction->reference,
-                'paydunyaToken' => $transaction->paydunyaToken,
-                'montant' => $transaction->montant,
-                'operateur' => $transaction->mode_paiement,
-                'statut' => $transaction->statut,
+                'id' => $subscription->id,
+                'type' => 'subscription_payment',
+                'reference' => $subscription->reference,
+                'montant' => $subscription->amount,
+                'operateur' => $validated['operateur'],
+                'statut' => $response->status,
             ],
-            'payment_data' => $paymentData,
+            'payment_data' => $response->toArray(),
         ], 201);
     }
 
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
     // ANNULER ABONNEMENT
-    // ═══════════════════════════════════════════
+    // ════════════════════════════════════════════════
 
     public function annulerAbonnement(Request $request)
     {
@@ -116,9 +123,9 @@ class PaymentController extends Controller
         return response()->json(['success' => true, 'message' => 'Abonnement annulé avec succès.']);
     }
 
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
     // RENOUVELER ABONNEMENT
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
 
     public function renouvelerAbonnement(Request $request)
     {
@@ -131,7 +138,7 @@ class PaymentController extends Controller
         ]);
 
         try {
-            [$transaction, $paymentData] = $this->paymentService->renouvelerAbonnement(
+            $response = $this->paymentService->renouvelerAbonnement(
                 $proprietaire,
                 $validated['plan_id'],
                 $validated['operateur'],
@@ -139,7 +146,7 @@ class PaymentController extends Controller
                 $request->ip()
             );
         } catch (\Exception $e) {
-            Log::error('❌ Erreur renouvellement : '.$e->getMessage());
+            Log::error('Erreur renouvellement : '.$e->getMessage());
 
             return response()->json(['message' => 'Erreur lors du renouvellement. Réessayez.'], 500);
         }
@@ -148,18 +155,18 @@ class PaymentController extends Controller
             'success' => true,
             'message' => 'Renouvellement initié avec succès.',
             'transaction' => [
-                'id' => $transaction->id,
-                'reference' => $transaction->reference,
-                'montant' => $transaction->montant,
-                'statut' => $transaction->statut,
+                'id' => $response->transactionReference,
+                'reference' => $response->transactionReference,
+                'montant' => 0,
+                'statut' => $response->status,
             ],
-            'payment_data' => $paymentData,
+            'payment_data' => $response->toArray(),
         ], 201);
     }
 
-    // ═══════════════════════════════════════════
-    // INITIER LOYER
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
+    // INITIER LOYER (locataire)
+    // ════════════════════════════════════════════════
 
     public function initierLoyer(Request $request, int $paiementId)
     {
@@ -180,15 +187,23 @@ class PaymentController extends Controller
             );
         }
 
+        $user = $request->user();
+
+        $data = $this->buildInitiationData(
+            $user,
+            $validated['operateur'],
+            $validated['telephone'] ?? null,
+            $request->ip(),
+            (float) ($paiement->montant_attendu ?? 0),
+            'rent_payment',
+            $this->genererReference('LOYER', $paiement->bail_id, $paiement->id),
+            $paiement->id
+        );
+
         try {
-            [$transaction, $paymentData] = $this->paymentService->initierLoyer(
-                $paiement,
-                $validated['operateur'],
-                $validated['telephone'] ?? null,
-                $request->ip()
-            );
+            $response = $this->paymentService->initierLoyer($paiement, $data);
         } catch (\Exception $e) {
-            Log::error('❌ Erreur initiation loyer : '.$e->getMessage());
+            Log::error('Erreur initiation loyer : '.$e->getMessage());
 
             return response()->json(['message' => 'Erreur lors de l\'initiation. Réessayez.'], 500);
         }
@@ -197,21 +212,20 @@ class PaymentController extends Controller
             'success' => true,
             'message' => 'Paiement loyer initié.',
             'transaction' => [
-                'id' => $transaction->id,
-                'type' => $transaction->type,
-                'reference' => $transaction->reference,
-                'paydunyaToken' => $transaction->paydunyaToken,
-                'montant' => $transaction->montant,
-                'operateur' => $transaction->mode_paiement,
-                'statut' => $transaction->statut,
+                'id' => $paiement->id,
+                'type' => 'rent_payment',
+                'reference' => $this->genererReference('LOYER', $paiement->bail_id, $paiement->id),
+                'montant' => $paiement->montant_attendu,
+                'operateur' => $validated['operateur'],
+                'statut' => $response->status,
             ],
-            'payment_data' => $paymentData,
+            'payment_data' => $response->toArray(),
         ], 201);
     }
 
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
     // HELPERS PRIVÉS
-    // ═══════════════════════════════════════════
+    // ════════════════════════════════════════════════
 
     private function locataireId(Request $request): int
     {
@@ -237,9 +251,62 @@ class PaymentController extends Controller
         return $bail->locataire_id === $locataireId || $bail->proprietaire_id === $proprietaireId;
     }
 
-    // ═══════════════════════════════════════════
+    /**
+     * Construit une PaymentInitiationData avec résolution automatique du téléphone.
+     *
+     * Règle : le numéro du profil est proposé par défaut et modifiable.
+     * Le numéro utilisé pour un paiement ne modifie jamais le numéro principal du compte.
+     */
+    private function buildInitiationData(
+        $user,
+        string $operator,
+        ?string $providedPhone,
+        string $ip,
+        float $amount,
+        string $contextType,
+        string $reference,
+        int $contextId
+    ): PaymentInitiationData {
+        $gateway = app(\App\Services\GatewayResolver::class)->getActiveGateway();
+        $requiresPhone = $gateway->requiresPhone();
+
+        // Déterminer le téléphone effectif
+        $phone = $providedPhone;
+
+        if (! $phone && empty(trim($providedPhone ?? '')) && $requiresPhone) {
+            // Fallback sur le profil de l'utilisateur connecté
+            $phone = $user->locataire?->telephone ?? $user->proprietaire?->telephone ?? null;
+        }
+
+        return new PaymentInitiationData(
+            amount: $amount,
+            currency: 'XOF',
+            reference: $reference,
+            contextId: $contextId,
+            contextType: $contextType,
+            operator: $operator,
+            journey: 'phone_push',
+            phone: $phone,
+            context: [
+                'description' => 'Paiement Luwaas',
+                'store_tagline' => config('app.tagline', 'Gestion locative'),
+                'cancel_url' => config('app.url').'/paiement/annule',
+                'return_url' => config('app.url').'/paiement/succes',
+                'callback_url' => config('app.url').'/api/webhook/paydunya',
+                'custom_data' => [],
+                'ip_address' => $ip,
+            ],
+        );
+    }
+
+    private function genererReference(string $prefix, int $contextId, int $modelId): string
+    {
+        return strtoupper($prefix)."-{$contextId}-{$modelId}-".strtoupper(substr(uniqid(), -6));
+    }
+
+    // ═════════════════════════════════════════════════
     // LISTE & DÉTAIL PAIEMENTS
-    // ═══════════════════════════════════════════
+    // ═══════════════════════════════════════════════
 
     public function index(Request $request)
     {
@@ -268,9 +335,9 @@ class PaymentController extends Controller
         return response()->json(['paiement' => $paiement]);
     }
 
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
     // PAIEMENTS — CONSULTATION
-    // ═══════════════════════════════════════════
+    // ═══════════════════════════════════════════════
 
     public function paiementARegler(Request $request, int $bailId)
     {
@@ -341,9 +408,9 @@ class PaymentController extends Controller
         ]);
     }
 
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
     // EXPORT PDF QUITTANCE
-    // ═══════════════════════════════════════════
+    // ═══════════════════════════════════════════════
 
     public function exportQuittancePdf(Request $request, int $id)
     {
@@ -366,9 +433,9 @@ class PaymentController extends Controller
             ->download('Quittance_Loyer_'.$paiement->id.'.pdf');
     }
 
-    // ═══════════════════════════════════════════
+    // ═════════════════════════════════════════════════
     // PAIEMENT MANUEL (HORS LIGNE)
-    // ═══════════════════════════════════════════
+    // ═══════════════════════════════════════════════
 
     public function markAsPaidManually(Request $request, int $id)
     {

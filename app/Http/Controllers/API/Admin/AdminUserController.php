@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\SendBroadcastNotificationRequest;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Response;
 
 class AdminUserController extends Controller
@@ -39,9 +40,18 @@ class AdminUserController extends Controller
     public function online()
     {
         \Log::info('AdminUserController::online called');
-        $userIds = Cache::get('online_user_ids', []);
-        \Log::info('Online user IDs from cache: '.json_encode($userIds));
-        $users = User::whereIn('id', array_keys($userIds))->get();
+        $online = Cache::get('online_user_ids', []);
+        \Log::info('Online user IDs from cache: '.json_encode($online));
+
+        // Nettoyer les entrées expirées (plus de 5 minutes sans activité)
+        $now = now()->timestamp;
+        $online = array_filter($online, fn ($lastSeen) => ($now - $lastSeen) <= 300);
+
+        // Sauvegarder la version nettoyée pour les prochaines requêtes
+        Cache::put('online_user_ids', $online, now()->addMinutes(5));
+
+        $userIds = array_keys($online);
+        $users = User::whereIn('id', $userIds)->get();
         \Log::info('Found users: '.$users->count());
 
         return response()->json([

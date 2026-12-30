@@ -23,6 +23,10 @@ class Payout extends Model
         'period_start',
         'period_end',
         'reference',
+        'external_reference',
+        'retry_count',
+        'failed_at',
+        'retry_at',
     ];
 
     protected $casts = [
@@ -35,6 +39,9 @@ class Payout extends Model
         'processed_at' => 'datetime',
         'period_start' => 'date',
         'period_end' => 'date',
+        'retry_count' => 'integer',
+        'failed_at' => 'datetime',
+        'retry_at' => 'datetime',
     ];
 
     // Relations
